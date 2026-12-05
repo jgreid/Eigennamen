@@ -41,7 +41,10 @@ code is the source of truth, and this file tells you where to look.
    (`src/__tests__/` mirrors `src/`). Never skip or weaken a test to get green.
 4. Keep this file accurate. If you change a convention, invariant, command or env var
    described here, update it in the same PR.
-5. Merging to `main` auto-deploys to production (`deploy.yml` runs after CI passes; Fly
+5. `.claude/` holds the team setup: a hook that formats and lints every file you edit (fix
+   what it reports), a session-start hook that installs dependencies, and skills
+   `verify`, `backlog-item` and `dependency-upkeep`. Use them.
+6. Merging to `main` auto-deploys to production (`deploy.yml` runs after CI passes; Fly
    only keeps the new machine if its health checks pass). Treat a merge as a production
    change.
 
