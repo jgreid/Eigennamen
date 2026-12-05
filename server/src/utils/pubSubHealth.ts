@@ -76,45 +76,51 @@ function recordFailure(err: Error): void {
  * @param pubClient - The Redis publish client (must support .ping())
  * @param subClient - The Redis subscribe client (must support .ping())
  */
-function attachToClients(
-    pubClient: {
-        on: (event: string, cb: (...args: unknown[]) => void) => void;
-        removeAllListeners?: (event: string) => void;
-        ping: () => Promise<string>;
-    },
-    subClient: {
-        on: (event: string, cb: (...args: unknown[]) => void) => void;
-        removeAllListeners?: (event: string) => void;
-        ping: () => Promise<string>;
+type Listener = (...args: unknown[]) => void;
+interface MonitoredClient {
+    on: (event: string, cb: Listener) => void;
+    removeListener?: (event: string, cb: Listener) => void;
+    ping: () => Promise<string>;
+}
+
+/**
+ * The listeners this module registered, per client, so a re-attach removes
+ * exactly those. Removing ALL 'error' listeners (as this once did) also dropped
+ * the loggers config/redis.ts registers, so pub/sub errors were counted but
+ * never logged (R23).
+ */
+const ownListeners = new WeakMap<MonitoredClient, Array<[string, Listener]>>();
+
+function replaceOwnListeners(client: MonitoredClient, listeners: Array<[string, Listener]>): void {
+    const previous = ownListeners.get(client) ?? [];
+    if (client.removeListener) {
+        for (const [event, cb] of previous) client.removeListener(event, cb);
     }
-): void {
+    for (const [event, cb] of listeners) client.on(event, cb);
+    ownListeners.set(client, listeners);
+}
+
+function attachToClients(pubClient: MonitoredClient, subClient: MonitoredClient): void {
     // Mark both as healthy on attach (they just connected)
     const now = Date.now();
     lastPubSuccess = now;
     lastSubSuccess = now;
     consecutiveFailures = 0;
 
-    // Remove prior listeners to prevent accumulation on reconnection
-    if (pubClient.removeAllListeners) {
-        pubClient.removeAllListeners('error');
-        pubClient.removeAllListeners('ready');
-    }
-    if (subClient.removeAllListeners) {
-        subClient.removeAllListeners('error');
-        subClient.removeAllListeners('ready');
-    }
-
-    // Listen for client-level errors
-    pubClient.on('error', (err: unknown) => {
+    // Client-level errors count as failures; 'ready' (reconnection) as success.
+    // Re-attaching replaces only this module's listeners, so they don't
+    // accumulate and other modules' listeners survive.
+    const onError: Listener = (err: unknown) => {
         recordFailure(err instanceof Error ? err : new Error(String(err)));
-    });
-    subClient.on('error', (err: unknown) => {
-        recordFailure(err instanceof Error ? err : new Error(String(err)));
-    });
-
-    // Listen for ready events (reconnection success)
-    pubClient.on('ready', () => recordSuccess('pub'));
-    subClient.on('ready', () => recordSuccess('sub'));
+    };
+    replaceOwnListeners(pubClient, [
+        ['error', onError],
+        ['ready', () => recordSuccess('pub')],
+    ]);
+    replaceOwnListeners(subClient, [
+        ['error', onError],
+        ['ready', () => recordSuccess('sub')],
+    ]);
 
     // Start periodic PING probes
     stopPingInterval();

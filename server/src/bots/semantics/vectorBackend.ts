@@ -28,6 +28,7 @@ import { tableBackend } from './tableBackend';
 import { referenceSignal } from './properAssociations';
 import { normalizeClueWord } from '../../shared/gameRules';
 import logger from '../../utils/logger';
+import { setBounded } from '../../utils/boundedMap';
 
 export interface VectorBackendOptions {
     /** Path to the vectors file (word2vec / GloVe / fastText / Numberbatch text). */
@@ -465,6 +466,9 @@ function buildVectorBackend(loaded: LoadedVectors, opts: Required<VectorBackendO
     // finding). The SPEC §20 answer, implemented here: average the phrase's
     // token vectors (L2-normalised so cosines stay calibrated), using whichever
     // tokens the model knows. Cached; null = no token had a vector.
+    // FIFO-bounded like nearestCache: keys come from host-supplied custom
+    // word lists, so an unbounded cache grows without limit (R20).
+    const PHRASE_CACHE_MAX = 4096;
     const phraseVecCache = new Map<string, Float32Array | null>();
     const getVec = (key: string): Float32Array | undefined => {
         const direct = vecs.get(key);
@@ -484,12 +488,12 @@ function buildVectorBackend(loaded: LoadedVectors, opts: Required<VectorBackendO
         let norm = 0;
         for (let i = 0; i < dim; i++) norm += (avg[i] as number) ** 2;
         if (n === 0 || norm === 0) {
-            phraseVecCache.set(key, null);
+            setBounded(phraseVecCache, key, null, PHRASE_CACHE_MAX);
             return undefined;
         }
         const inv = 1 / Math.sqrt(norm);
         for (let i = 0; i < dim; i++) avg[i] = (avg[i] as number) * inv;
-        phraseVecCache.set(key, avg);
+        setBounded(phraseVecCache, key, avg, PHRASE_CACHE_MAX);
         return avg;
     };
 
@@ -599,11 +603,7 @@ function buildVectorBackend(loaded: LoadedVectors, opts: Required<VectorBackendO
         if (top.length > k) top.pop();
     };
     const storeNearest = (cacheKey: string, top: Array<{ word: string; score: number }>): void => {
-        if (nearestCache.size >= NEAREST_CACHE_MAX) {
-            const oldest = nearestCache.keys().next().value;
-            if (oldest !== undefined) nearestCache.delete(oldest);
-        }
-        nearestCache.set(cacheKey, top);
+        setBounded(nearestCache, cacheKey, top, NEAREST_CACHE_MAX);
     };
     /** Candidates scanned between event-loop yields in prewarm() (E4). */
     const PREWARM_CHUNK = 5000;
