@@ -11,8 +11,8 @@ const mockPubClient = {
     publish: jest.fn().mockResolvedValue(1),
 };
 const mockSubClient = {
-    subscribe: jest.fn().mockResolvedValue(),
-    unsubscribe: jest.fn().mockResolvedValue(),
+    subscribe: jest.fn().mockResolvedValue(undefined),
+    unsubscribe: jest.fn().mockResolvedValue(undefined),
 };
 
 const mockRedis = {
@@ -60,7 +60,7 @@ jest.mock('../../services/timerService', () => ({
         duration: 60,
         remainingSeconds: 60,
     }),
-    stopTimer: jest.fn().mockResolvedValue(),
+    stopTimer: jest.fn().mockResolvedValue(undefined),
 }));
 
 jest.mock('../../middleware/socketAuth', () => ({
@@ -163,7 +163,7 @@ describe('Socket Connection Lifecycle', () => {
         test('handles multiple simultaneous connections', (done) => {
             let connectionCount = 0;
             const targetConnections = 3;
-            const clients = [];
+            const clients: any[] = [];
 
             ioServer.on('connection', () => {
                 connectionCount++;
@@ -485,7 +485,7 @@ describe('Disconnect Handler Behavior', () => {
             connected: true,
         });
 
-        playerService.handleDisconnect = jest.fn().mockResolvedValue();
+        playerService.handleDisconnect = jest.fn().mockResolvedValue(undefined);
 
         const player = await playerService.getPlayer('session-1');
         expect(player).toBeDefined();
@@ -562,3 +562,6 @@ describe('Disconnect Handler Behavior', () => {
         // When player not found, disconnect should complete without error
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

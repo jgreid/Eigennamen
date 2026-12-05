@@ -221,7 +221,7 @@ describe('Race Condition Tests', () => {
     let socketRateLimiter;
 
     async function createClient(sessionId = uuidv4()) {
-        return new Promise((resolve, reject) => {
+        return new Promise<any>((resolve, reject) => {
             const client = Client(SOCKET_URL, {
                 transports: ['websocket'],
                 timeout: CONNECTION_TIMEOUT,
@@ -248,7 +248,7 @@ describe('Race Condition Tests', () => {
     }
 
     function waitForEvent(client, event, timeout = 5000) {
-        return new Promise((resolve, reject) => {
+        return new Promise<any>((resolve, reject) => {
             const timer = setTimeout(() => reject(new Error(`Timeout waiting for ${event}`)), timeout);
             client.once(event, (data) => {
                 clearTimeout(timer);
@@ -298,8 +298,8 @@ describe('Race Condition Tests', () => {
 
     describe('Room Creation Atomicity', () => {
         test('room IDs are unique - duplicate creation fails', async () => {
-            const clients = [];
-            const createPromises = [];
+            const clients: any[] = [];
+            const createPromises: any[] = [];
 
             try {
                 // Create 5 clients simultaneously trying to create rooms with SAME roomId
@@ -308,7 +308,7 @@ describe('Race Condition Tests', () => {
                     const client = await createClient();
                     clients.push(client);
 
-                    const promise = new Promise((resolve) => {
+                    const promise = new Promise<any>((resolve) => {
                         let resolved = false;
                         client.once('room:created', (data) => {
                             if (!resolved) {
@@ -361,7 +361,7 @@ describe('Race Condition Tests', () => {
     describe('Room Join Capacity', () => {
         test('respects max player limit', async () => {
             const host = await createClient();
-            const clients = [];
+            const clients: any[] = [];
 
             try {
                 // Create room
@@ -424,3 +424,6 @@ describe('Race Condition Tests', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

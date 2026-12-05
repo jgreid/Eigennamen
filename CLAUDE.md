@@ -29,8 +29,8 @@ code is the source of truth, and this file tells you where to look.
 
 ## Working rules
 
-1. All commands run from `server/`. Before any PR, these four must pass:
-   `npm test`, `npm run lint`, `npm run format:check`, `npm run typecheck`.
+1. All commands run from `server/`. Before any PR, these must pass: `npm test`,
+   `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run typecheck:test`.
    Also run `npm run build` when you touch `src/frontend/` (the compiled bundle in
    `public/js/` is committed and must match the source).
 2. Open work lives in **[docs/BACKLOG.md](docs/BACKLOG.md)**. Pick items from there, and
@@ -62,7 +62,7 @@ npm run test:backend        # or test:frontend; add a path to run one file
 npm run lint                # ESLint, --max-warnings 0
 npm run format              # Prettier write (format:check to verify)
 npm run typecheck           # backend + frontend tsc
-npm run typecheck:test      # tsc over the test suites (advisory; backlog N27)
+npm run typecheck:test      # tsc over the backend test suites (CI-blocking)
 npm run build               # tsc + esbuild + Lua copy (prebuild runs clean + typecheck)
 npm run test:e2e            # Playwright (16 specs in e2e/); test:e2e:install first
 

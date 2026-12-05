@@ -151,7 +151,7 @@ describe('playOneAction', () => {
         };
         playOneAction(g, seat('clicker'), probe, ctx);
         expect(seenTypes).not.toBeNull();
-        expect((seenTypes as unknown[]).every((t) => t === null)).toBe(true);
+        expect((seenTypes as unknown as unknown[]).every((t) => t === null)).toBe(true);
     });
 });
 

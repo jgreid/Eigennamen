@@ -612,14 +612,14 @@ function createMockServices(): AnyRecord {
  * Wait for a specified time
  */
 function sleep(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
+    return new Promise<any>((resolve) => setTimeout(resolve, ms));
 }
 
 /**
  * Flush all pending promises (single cycle)
  */
 function flushPromises(): Promise<void> {
-    return new Promise((resolve) => setImmediate(resolve));
+    return new Promise<any>((resolve) => setImmediate(resolve));
 }
 
 /**
@@ -630,7 +630,7 @@ function flushPromises(): Promise<void> {
  */
 async function drainMicrotasks(cycles: number = 3): Promise<void> {
     for (let i = 0; i < cycles; i++) {
-        await new Promise((resolve) => setImmediate(resolve));
+        await new Promise<any>((resolve) => setImmediate(resolve));
     }
 }
 
@@ -790,3 +790,6 @@ module.exports = {
     SAFE_ERROR_CODES,
     createMockRateLimitHandler,
 };
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

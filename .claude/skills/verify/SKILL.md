@@ -15,10 +15,10 @@ green PR in almost every case (the exceptions are E2E, Docker and `npm audit`).
 - Lint and format run automatically on every edit (the PostToolUse hook). If the hook
   reports ESLint errors, fix them before moving on.
 
-## 2. Before committing: the four required gates
+## 2. Before committing: the required gates
 
 ```bash
-npm run typecheck && npm run lint && npm run format:check && npm test -- --silent
+npm run typecheck && npm run typecheck:test && npm run lint && npm run format:check && npm test -- --silent
 ```
 
 `npm test` takes about 90 seconds. If something fails, re-run only the failing suites
@@ -34,7 +34,6 @@ while fixing, then run the full suite once at the end.
 | `bots/strategies/**`, `bots/semantics/**` | `npm run bots:analyze -- --games 40` and compare with `main` |
 | `package.json` / lockfile | `npm audit --omit=dev` must show no critical and no high advisories |
 | Socket flows, setup screen, multiplayer UI | `npm run test:e2e:chromium` (Playwright; in Claude cloud sessions the browser is preinstalled, so skip `test:e2e:install`) |
-| `tsconfig.test.json` or test typing | `npm run typecheck:test` and compare the error count with `main` (it must not go up) |
 
 ## 4. Report
 

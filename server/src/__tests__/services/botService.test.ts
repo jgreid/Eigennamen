@@ -172,3 +172,6 @@ describe('botService.getBotConfig', () => {
         expect(await getBotConfig('bot-1')).toBeNull();
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

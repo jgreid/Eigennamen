@@ -258,7 +258,7 @@ describe('Socket Handler Integration Tests', () => {
 
     // Helper to create connected client
     async function createClient(sessionId = uuidv4()) {
-        return new Promise((resolve, reject) => {
+        return new Promise<any>((resolve, reject) => {
             const client = Client(SOCKET_URL, {
                 transports: ['websocket'],
                 timeout: CONNECTION_TIMEOUT,
@@ -286,7 +286,7 @@ describe('Socket Handler Integration Tests', () => {
 
     // Helper to wait for event
     function waitForEvent(client, event, timeout = 5000) {
-        return new Promise((resolve, reject) => {
+        return new Promise<any>((resolve, reject) => {
             const timer = setTimeout(() => reject(new Error(`Timeout waiting for ${event}`)), timeout);
             client.once(event, (data) => {
                 clearTimeout(timer);
@@ -583,13 +583,13 @@ describe('Socket Handler Integration Tests', () => {
             await createPromise;
 
             // Set team first, then set to null (spectate)
-            const teamResult = await new Promise((resolve) => {
+            const teamResult = await new Promise<any>((resolve) => {
                 hostClient.emit('player:setTeam', { team: 'red' }, resolve);
             });
             expect(teamResult).toBeDefined();
 
             // Set team to null (spectate)
-            const spectateResult = await new Promise((resolve) => {
+            const spectateResult = await new Promise<any>((resolve) => {
                 hostClient.emit('player:setTeam', { team: null }, resolve);
             });
             expect(spectateResult).toBeDefined();
@@ -610,7 +610,7 @@ describe('Socket Handler Integration Tests', () => {
             await joinPromise;
 
             // Player sets team — verify via ack callback
-            const ackResult = await new Promise((resolve) => {
+            const ackResult = await new Promise<any>((resolve) => {
                 playerClient.emit('player:setTeam', { team: 'blue' }, resolve);
             });
 
@@ -705,7 +705,7 @@ describe('Chat Handlers', () => {
     });
 
     async function createChatClient(sessionId = uuidv4()) {
-        return new Promise((resolve, reject) => {
+        return new Promise<any>((resolve, reject) => {
             const client = Client(CHAT_SOCKET_URL, {
                 transports: ['websocket'],
                 timeout: CONNECTION_TIMEOUT,
@@ -732,7 +732,7 @@ describe('Chat Handlers', () => {
     }
 
     function waitForChatEvent(client, event, timeout = 5000) {
-        return new Promise((resolve, reject) => {
+        return new Promise<any>((resolve, reject) => {
             const timer = setTimeout(() => reject(new Error(`Timeout waiting for ${event}`)), timeout);
             client.once(event, (data) => {
                 clearTimeout(timer);
@@ -769,3 +769,6 @@ describe('Chat Handlers', () => {
         }
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

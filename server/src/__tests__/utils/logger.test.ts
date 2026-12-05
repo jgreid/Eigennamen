@@ -85,7 +85,7 @@ describe('Logger Configuration', () => {
 
         it('should log error messages with Error objects', () => {
             const error = new Error('Test error');
-            error.code = 'TEST_ERROR';
+            (error as any).code = 'TEST_ERROR';
 
             // Should not throw
             expect(() => logger.error('Error occurred', error)).not.toThrow();
@@ -231,7 +231,7 @@ describe('Logger Configuration', () => {
 
         it('should handle Error objects with stack trace', () => {
             const error = new Error('Test error');
-            error.code = 'ERR_TEST';
+            (error as any).code = 'ERR_TEST';
 
             // The _buildMeta is called internally
             expect(() => logger.error('Error', error)).not.toThrow();
@@ -288,3 +288,6 @@ describe('Logger Configuration', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

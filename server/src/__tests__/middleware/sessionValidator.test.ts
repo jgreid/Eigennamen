@@ -400,7 +400,7 @@ describe('Session Validator', () => {
             (redis.getRedis as jest.Mock).mockReturnValue(freshRedis);
 
             // Fire many concurrent calls
-            const promises = [];
+            const promises: any[] = [];
             for (let i = 0; i < 100; i++) {
                 promises.push(mod.checkValidationRateLimit(`10.0.${Math.floor(i / 256)}.${i % 256}`));
             }
@@ -420,7 +420,7 @@ describe('Session Validator', () => {
             (redis.getRedis as jest.Mock).mockReturnValue(freshRedis);
 
             // Fire 10 concurrent calls for the same IP
-            const promises = [];
+            const promises: any[] = [];
             for (let i = 0; i < 10; i++) {
                 promises.push(mod.checkValidationRateLimit('10.0.0.1'));
             }
@@ -883,3 +883,6 @@ describe('Session Validator', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

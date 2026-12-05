@@ -149,7 +149,7 @@ function createAuthHeader(username, password) {
 }
 
 // Create test app
-function createTestApp(adminPassword = null) {
+function createTestApp(adminPassword: string | null = null) {
     // Set admin password env var
     if (adminPassword) {
         process.env.ADMIN_PASSWORD = adminPassword;
@@ -684,3 +684,6 @@ describe('Uptime formatting', () => {
         expect(response.body.uptime.formatted).toMatch(/^\d+[dhms](\s\d+[dhms])*$/);
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

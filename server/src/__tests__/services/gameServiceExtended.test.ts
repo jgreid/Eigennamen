@@ -247,7 +247,7 @@ describe('executeCardReveal', () => {
     });
 
     test('handles undefined guessesUsed', () => {
-        const game = createMockGame();
+        const game: any = createMockGame();
         delete game.guessesUsed;
 
         executeCardReveal(game, 0);
@@ -1275,3 +1275,6 @@ describe('pauseGame / resumeGame', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

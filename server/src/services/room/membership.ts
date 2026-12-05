@@ -71,7 +71,7 @@ export async function joinRoom(roomId: string, sessionId: string, nickname: stri
         // unaffected (they pick a team), and an existing member reconnecting with
         // a lost player hash is let through (checked against the players set).
         if (room.settings?.allowSpectators === false) {
-            let activeGame = null;
+            let activeGame: Awaited<ReturnType<typeof gameService.getGame>> = null;
             try {
                 activeGame = await gameService.getGame(normalizedRoomId);
             } catch {

@@ -16,8 +16,12 @@ const game = (over: Partial<GameState>): GameState =>
 
 describe('buildSpymasterViewPayload', () => {
     test('Duet BLUE spymaster receives duetTypes as their board (A1)', () => {
-        const duetTypes = ['green', 'green', 'assassin', 'neutral'];
-        const g = game({ gameMode: 'duet', types: ['neutral', 'green', 'neutral', 'green'], duetTypes });
+        const duetTypes: any[] = ['green', 'green', 'assassin', 'neutral'];
+        const g = game({
+            gameMode: 'duet',
+            types: ['neutral', 'green', 'neutral', 'green'] as any,
+            duetTypes: duetTypes as any,
+        });
         const payload = buildSpymasterViewPayload(g, player({ team: 'blue' }));
         expect(payload).not.toBeNull();
         // The board renders `types`; a blue spymaster's key lives in duetTypes.
@@ -26,14 +30,14 @@ describe('buildSpymasterViewPayload', () => {
     });
 
     test('Duet RED spymaster receives the base types (their own perspective)', () => {
-        const g = game({ gameMode: 'duet', duetTypes: ['green', 'green', 'assassin', 'neutral'] });
+        const g = game({ gameMode: 'duet', duetTypes: <any>['green', 'green', 'assassin', 'neutral'] });
         const payload = buildSpymasterViewPayload(g, player({ team: 'red' }));
         expect(payload!.types).toEqual(g.types);
         expect(payload!.duetTypes).toBeUndefined();
     });
 
     test('Duet observer receives BOTH sides key cards', () => {
-        const duetTypes = ['green', 'green', 'assassin', 'neutral'];
+        const duetTypes: any[] = ['green', 'green', 'assassin', 'neutral'];
         const g = game({ gameMode: 'duet', duetTypes });
         const payload = buildSpymasterViewPayload(
             g,

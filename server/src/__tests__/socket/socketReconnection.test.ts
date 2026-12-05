@@ -183,7 +183,7 @@ describe('WebSocket Reconnection', () => {
     describe('Reconnection Behavior', () => {
         test('reconnects automatically after disconnection', (done) => {
             let connectCount = 0;
-            const timeoutRef = { id: null };
+            const timeoutRef: { id: ReturnType<typeof setTimeout> | null } = { id: null };
 
             const client = Client(SOCKET_URL, {
                 transports: ['websocket'],
@@ -201,7 +201,7 @@ describe('WebSocket Reconnection', () => {
                     client.io.engine.close();
                 } else if (connectCount === 2) {
                     // Successfully reconnected
-                    clearTimeout(timeoutRef.id);
+                    clearTimeout(timeoutRef.id ?? undefined);
                     expect(client.connected).toBe(true);
                     client.disconnect();
                     done();
@@ -220,7 +220,7 @@ describe('WebSocket Reconnection', () => {
         test('gets new socket ID after reconnection', (done) => {
             let firstSocketId;
             let connectCount = 0;
-            const timeoutRef = { id: null };
+            const timeoutRef: { id: ReturnType<typeof setTimeout> | null } = { id: null };
 
             const client = Client(SOCKET_URL, {
                 transports: ['websocket'],
@@ -239,7 +239,7 @@ describe('WebSocket Reconnection', () => {
                     client.io.engine.close();
                 } else if (connectCount === 2) {
                     // Socket ID should be different after reconnection
-                    clearTimeout(timeoutRef.id);
+                    clearTimeout(timeoutRef.id ?? undefined);
                     expect(client.id).not.toBe(firstSocketId);
                     client.disconnect();
                     done();
@@ -256,7 +256,7 @@ describe('WebSocket Reconnection', () => {
 
         test('maintains functionality after reconnection', (done) => {
             let connectCount = 0;
-            const timeoutRef = { id: null };
+            const timeoutRef: { id: ReturnType<typeof setTimeout> | null } = { id: null };
 
             const client = Client(SOCKET_URL, {
                 transports: ['websocket'],
@@ -274,7 +274,7 @@ describe('WebSocket Reconnection', () => {
                     client.io.engine.close();
                 } else if (connectCount === 2) {
                     // Test that events still work after reconnection
-                    clearTimeout(timeoutRef.id);
+                    clearTimeout(timeoutRef.id ?? undefined);
                     client.emit('echo', { reconnected: true }, (response) => {
                         expect(response.received).toEqual({ reconnected: true });
                         client.disconnect();
@@ -295,7 +295,7 @@ describe('WebSocket Reconnection', () => {
     describe('Rate Limiting After Reconnection', () => {
         test('rate limits reset after reconnection', (done) => {
             let connectCount = 0;
-            const timeoutRef = { id: null };
+            const timeoutRef: { id: ReturnType<typeof setTimeout> | null } = { id: null };
 
             const client = Client(SOCKET_URL, {
                 transports: ['websocket'],
@@ -310,12 +310,12 @@ describe('WebSocket Reconnection', () => {
 
                 if (connectCount === 1) {
                     // Hit rate limit by making many requests
-                    const requests = [];
+                    const requests: any[] = [];
                     for (let i = 0; i < 10; i++) {
                         requests.push(
-                            new Promise((resolve) => {
+                            new Promise<any>((resolve) => {
                                 client.emit('rate-limited-event', { i }, (_response) => {
-                                    resolve();
+                                    resolve(undefined);
                                 });
                             })
                         );
@@ -328,7 +328,7 @@ describe('WebSocket Reconnection', () => {
                 } else if (connectCount === 2) {
                     // After reconnection, rate limit should be reset
                     // (since it's a new socket ID)
-                    clearTimeout(timeoutRef.id);
+                    clearTimeout(timeoutRef.id ?? undefined);
                     client.emit('rate-limited-event', { test: 'after-reconnect' }, (response) => {
                         expect(response.success).toBe(true);
                         client.disconnect();
@@ -348,10 +348,10 @@ describe('WebSocket Reconnection', () => {
 
     describe('Multiple Clients', () => {
         test('handles multiple concurrent connections', (done) => {
-            const clients = [];
+            const clients: any[] = [];
             const connectedCount = { value: 0 };
             const TOTAL_CLIENTS = 5;
-            const timeoutRef = { id: null };
+            const timeoutRef: { id: ReturnType<typeof setTimeout> | null } = { id: null };
 
             for (let i = 0; i < TOTAL_CLIENTS; i++) {
                 const client = Client(SOCKET_URL, {
@@ -364,7 +364,7 @@ describe('WebSocket Reconnection', () => {
                     connectedCount.value++;
                     if (connectedCount.value === TOTAL_CLIENTS) {
                         // All clients connected
-                        clearTimeout(timeoutRef.id);
+                        clearTimeout(timeoutRef.id ?? undefined);
                         expect(io.engine.clientsCount).toBe(TOTAL_CLIENTS);
 
                         // Disconnect all
@@ -385,7 +385,7 @@ describe('WebSocket Reconnection', () => {
         });
 
         test('one client disconnecting does not affect others', (done) => {
-            const timeoutRef = { id: null };
+            const timeoutRef: { id: ReturnType<typeof setTimeout> | null } = { id: null };
             const client1 = Client(SOCKET_URL, {
                 transports: ['websocket'],
                 timeout: CONNECTION_TIMEOUT,
@@ -418,7 +418,7 @@ describe('WebSocket Reconnection', () => {
 
             client1.on('disconnect', () => {
                 if (bothConnected) {
-                    clearTimeout(timeoutRef.id);
+                    clearTimeout(timeoutRef.id ?? undefined);
                     // Client2 should still be connected
                     expect(client2.connected).toBe(true);
 
@@ -509,7 +509,7 @@ describe('Socket Rate Limiter Unit Tests', () => {
 
         // Unmapped events are no longer an unlimited pass-through — they get a
         // conservative default limit (5 per 5s), so a burst is eventually blocked.
-        const errors = [];
+        const errors: any[] = [];
         for (let i = 0; i < 20; i++) {
             limiter(mockSocket, {}, (err) => {
                 if (err) errors.push(err);
@@ -579,3 +579,6 @@ describe('Socket Rate Limiter Unit Tests', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

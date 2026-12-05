@@ -50,7 +50,7 @@ class SocketTestServer {
      * Start the test server
      */
     async start(): Promise<void> {
-        return new Promise((resolve, reject) => {
+        return new Promise<any>((resolve, reject) => {
             this.httpServer = http.createServer();
             // Increase max listeners to prevent EventEmitter warning during tests
             this.httpServer.setMaxListeners(30);
@@ -69,7 +69,7 @@ class SocketTestServer {
 
             this.httpServer.listen(this.config.port, (err?: Error) => {
                 if (err) reject(err);
-                else resolve();
+                else resolve(undefined);
             });
         });
     }
@@ -92,14 +92,14 @@ class SocketTestServer {
             this.io = null;
         }
 
-        return new Promise((resolve) => {
+        return new Promise<any>((resolve) => {
             if (this.httpServer) {
                 this.httpServer.close(() => {
                     this.httpServer = null;
-                    resolve();
+                    resolve(undefined);
                 });
             } else {
-                resolve();
+                resolve(undefined);
             }
         });
     }
@@ -119,7 +119,7 @@ class SocketTestServer {
             ...options,
         });
 
-        return new Promise((resolve, reject) => {
+        return new Promise<any>((resolve, reject) => {
             const timeout = setTimeout(() => {
                 client.disconnect();
                 reject(new Error('Connection timeout'));
@@ -158,7 +158,7 @@ class SocketTestServer {
      * Wait for an event on a client
      */
     waitForEvent(client: AnyRecord, event: string, timeout: number = this.config.defaultTimeout): Promise<unknown> {
-        return new Promise((resolve, reject) => {
+        return new Promise<any>((resolve, reject) => {
             const timer = setTimeout(() => {
                 reject(new Error(`Timeout waiting for event: ${event}`));
             }, timeout);
@@ -180,7 +180,7 @@ class SocketTestServer {
         responseEvent: string,
         timeout: number = this.config.defaultTimeout
     ): Promise<unknown> {
-        return new Promise((resolve, reject) => {
+        return new Promise<any>((resolve, reject) => {
             const timer = setTimeout(() => {
                 reject(new Error(`Timeout waiting for response to ${event}`));
             }, timeout);
@@ -208,7 +208,7 @@ class SocketTestServer {
         data: unknown,
         timeout: number = this.config.defaultTimeout
     ): Promise<unknown> {
-        return new Promise((resolve, reject) => {
+        return new Promise<any>((resolve, reject) => {
             const timer = setTimeout(() => {
                 reject(new Error(`Timeout waiting for ack on ${event}`));
             }, timeout);

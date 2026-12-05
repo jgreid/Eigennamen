@@ -32,7 +32,7 @@ const mockRedis = {
         delete mockRedisStorage[key];
         return 1;
     }),
-    eval: jest.fn(async () => null),
+    eval: jest.fn(async (..._args: any[]): Promise<any> => null),
 };
 
 jest.mock('../../config/redis', () => ({
@@ -508,3 +508,6 @@ describe('Timer Service Branch Coverage', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

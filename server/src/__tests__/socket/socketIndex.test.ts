@@ -8,14 +8,14 @@
 // Mock dependencies before requiring modules
 const mockPubClient = {
     publish: jest.fn().mockResolvedValue(1),
-    connect: jest.fn().mockResolvedValue(),
-    subscribe: jest.fn().mockResolvedValue(),
+    connect: jest.fn().mockResolvedValue(undefined),
+    subscribe: jest.fn().mockResolvedValue(undefined),
 };
 
 const mockSubClient = {
-    subscribe: jest.fn().mockResolvedValue(),
-    unsubscribe: jest.fn().mockResolvedValue(),
-    connect: jest.fn().mockResolvedValue(),
+    subscribe: jest.fn().mockResolvedValue(undefined),
+    unsubscribe: jest.fn().mockResolvedValue(undefined),
+    connect: jest.fn().mockResolvedValue(undefined),
 };
 
 let mockRedisStorage = {};
@@ -73,8 +73,8 @@ jest.mock('../../services/roomService', () => ({
 jest.mock('../../services/playerService', () => ({
     getPlayer: jest.fn().mockResolvedValue(null),
     getPlayersInRoom: jest.fn().mockResolvedValue([]),
-    handleDisconnect: jest.fn().mockResolvedValue(),
-    updatePlayer: jest.fn().mockResolvedValue(),
+    handleDisconnect: jest.fn().mockResolvedValue(undefined),
+    updatePlayer: jest.fn().mockResolvedValue(undefined),
     registerRoomCleanup: jest.fn(),
     registerHostRepair: jest.fn(),
     startCleanupTask: jest.fn(),
@@ -89,7 +89,7 @@ jest.mock('../../services/timerService', () => ({
         duration: 60,
         remainingSeconds: 60,
     }),
-    stopTimer: jest.fn().mockResolvedValue(),
+    stopTimer: jest.fn().mockResolvedValue(undefined),
     getTimerStatus: jest.fn().mockResolvedValue(null),
 }));
 
@@ -530,3 +530,6 @@ describe('Disconnect Handling', () => {
         expect(player).toBeNull();
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

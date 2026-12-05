@@ -505,7 +505,7 @@ describe('Real-Redis Lua script integration', () => {
 
             // Schedule both as due-now (score 0) so processScheduledCleanups dequeues them.
             const redis = getRedis();
-            await redis.zAdd('scheduled:player:cleanup', [
+            await redis.zAdd('scheduled:player:cleanup', <any>[
                 { score: 0, value: JSON.stringify({ sessionId: 'gone', roomCode: code }) },
                 { score: 0, value: JSON.stringify({ sessionId: 'back', roomCode: code }) },
             ]);
@@ -736,7 +736,7 @@ describe('Real-Redis Lua script integration', () => {
             await roomService.createRoom(code, 'host-1', { nickname: 'Host' });
             const game = await gameService.createGame(code, { gameMode: 'classic', seed: `${code}-seed` });
 
-            const entry = await gameHistoryService.saveGameResult(code, {
+            const entry = await gameHistoryService.saveGameResult(code, <any>{
                 ...game,
                 gameOver: true,
                 winner: 'red',
@@ -753,13 +753,13 @@ describe('Real-Redis Lua script integration', () => {
             await roomService.createRoom(code, 'host-1', { nickname: 'Host' });
             const game = await gameService.createGame(code, { gameMode: 'classic', seed: `${code}-stats` });
 
-            const older = await gameHistoryService.saveGameResult(code, {
+            const older = await gameHistoryService.saveGameResult(code, <any>{
                 ...game,
                 id: `${code}-older`,
                 gameOver: true,
                 winner: 'red',
             });
-            const newer = await gameHistoryService.saveGameResult(code, {
+            const newer = await gameHistoryService.saveGameResult(code, <any>{
                 ...game,
                 id: `${code}-newer`,
                 gameOver: true,
@@ -965,7 +965,7 @@ describe('Real-Redis Lua script integration', () => {
 
             // The last human disconnects and its cleanup is due.
             await playerService.updatePlayer('human-1', { connected: false });
-            await redis.zAdd('scheduled:player:cleanup', [
+            await redis.zAdd('scheduled:player:cleanup', <any>[
                 { score: 0, value: JSON.stringify({ sessionId: 'human-1', roomCode: code }) },
             ]);
 

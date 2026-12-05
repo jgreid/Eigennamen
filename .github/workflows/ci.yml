@@ -112,6 +112,11 @@ jobs:
       - name: Run TypeScript type checking
         run: npm run typecheck
 
+      # N27: the backend test suites are type-checked too (tsconfig.test.json),
+      # so a mock or fixture that drifts from the real types fails CI.
+      - name: Type-check backend test suites
+        run: npm run typecheck:test
+
   # ── Build verification ─────────────────────────────────────────────────
   build:
     name: Build

@@ -115,10 +115,12 @@ describe('isSemanticMap (v2)', () => {
     it('rejects malformed v2 documents', () => {
         expect(isSemanticMap(v2({ concepts: { X: [{ word: 'GAS', weight: 1.5 }] } }))).toBe(false);
         expect(isSemanticMap(v2({ concepts: { X: [{ word: 'GAS', weight: 0 }] } }))).toBe(false);
-        expect(isSemanticMap(v2({ concepts: { X: [{ word: 'GAS', kind: 'vibes' }] } }))).toBe(false);
-        expect(isSemanticMap(v2({ concepts: { X: [{ weight: 0.5 }] } }))).toBe(false);
-        expect(isSemanticMap(v2({ proper: { Ref: { fame: 0.5 } } }))).toBe(false);
-        expect(isSemanticMap(v2({ proper: { Ref: { contents: ['GAS'], rivals: [{ contents: [] }] } } }))).toBe(false);
+        expect(isSemanticMap(v2(<any>{ concepts: { X: [{ word: 'GAS', kind: 'vibes' }] } }))).toBe(false);
+        expect(isSemanticMap(v2(<any>{ concepts: { X: [{ weight: 0.5 }] } }))).toBe(false);
+        expect(isSemanticMap(v2(<any>{ proper: { Ref: { fame: 0.5 } } }))).toBe(false);
+        expect(isSemanticMap(v2(<any>{ proper: { Ref: { contents: ['GAS'], rivals: [{ contents: [] }] } } }))).toBe(
+            false
+        );
     });
 });
 
@@ -267,7 +269,7 @@ describe('misfire class D: member-beats-compound (the Phase-2 gate)', () => {
             revealed,
             types: revealed.map((r, i) => (r ? TRAP_TYPES[i]! : null)),
             currentTurn: 'red',
-            currentClue: { word: 'LINKY', number: 2 },
+            currentClue: { word: 'LINKY', number: 2, team: 'red' },
             guessesUsed,
             guessesAllowed: 3,
         });

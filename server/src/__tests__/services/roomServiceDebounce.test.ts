@@ -92,3 +92,6 @@ describe('debouncedRefreshRoomTTL', () => {
         expect(mockRedis.eval).toHaveBeenCalledTimes(2);
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

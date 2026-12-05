@@ -38,7 +38,9 @@ ledger ids, so never renumber. Severity: H / M / L.
 
 | Id | Sev | Item | Status |
 | -- | --- | ---- | ------ |
-| N27 | M | Test suites are not type-checked (`npm run typecheck:test`, ~3,470 errors on 2026-12-05); burn down, then gate in CI | open |
+| N27b | L | Frontend test suites (`src/__tests__/frontend/**`) are still not type-checked; add a config extending `tsconfig.frontend.json` | open |
+| R76 | L | `GameState.history` entries don't satisfy `gameHistory`'s `HistoryEntry` (forfeit `winner` is `null` vs `undefined`); tests cast around it in `luaScripts.test.ts` | open |
+| R77 | L | Duet `'green'` cards are outside the `CardType` union (see `luaGameOps.ts:135`); tests cast | open |
 | P3-1 / H3 | L | Decompose `gameService.ts` (match rounds → `services/game/matchRounds.ts`) and `bots/strategies/spymasters.ts` | open |
 | R30 | M | Server handlers with no client emitter and vice versa (timer controls, ready check, reconnection token); wire or delete | open |
 | R31 | L | `types/socket-events.ts` is stale; regenerate from schemas or delete | open |
@@ -102,4 +104,5 @@ modelling, then I8 room deep links and I7 PWA install polish.
 | Date | Items | PR |
 | ---- | ----- | -- |
 | 2026-12-05 | Combined dependency/security bump (P3-4 minor/patch; 15 Dependabot PRs) | #627 |
-| 2026-12-05 | CLAUDE.md rewrite, this backlog, ledgers frozen | (this PR) |
+| 2026-12-05 | CLAUDE.md rewrite, this backlog, ledgers frozen | (step 2 PR) |
+| 2026-12-05 | N27: backend test type errors 3,471 → 0, `typecheck:test` gates CI; fixed a stale `guesser` role fixture, a drift-guard fixture missing `wordListName`/`endReason`, and a semantic test that would crash on weighted edges | (step 5 PR) |

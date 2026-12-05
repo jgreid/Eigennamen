@@ -32,7 +32,7 @@ describe('Logger Configuration', () => {
 
             require('../../utils/logger');
 
-            const config = createLoggerSpy.mock.calls[0][0];
+            const config: any = createLoggerSpy.mock.calls[0][0];
             expect(config.level).toBe('warn');
             createLoggerSpy.mockRestore();
         });
@@ -46,7 +46,7 @@ describe('Logger Configuration', () => {
 
             require('../../utils/logger');
 
-            const config = createLoggerSpy.mock.calls[0][0];
+            const config: any = createLoggerSpy.mock.calls[0][0];
             expect(config.level).toBe('error');
             createLoggerSpy.mockRestore();
         });
@@ -60,7 +60,7 @@ describe('Logger Configuration', () => {
 
             require('../../utils/logger');
 
-            const config = createLoggerSpy.mock.calls[0][0];
+            const config: any = createLoggerSpy.mock.calls[0][0];
             expect(config.level).toBe('debug');
             createLoggerSpy.mockRestore();
         });
@@ -79,7 +79,7 @@ describe('Logger Configuration', () => {
 
             require('../../utils/logger');
 
-            const config = createLoggerSpy.mock.calls[0][0];
+            const config: any = createLoggerSpy.mock.calls[0][0];
             expect(config.level).toBe('debug');
             createLoggerSpy.mockRestore();
         });

@@ -44,7 +44,7 @@ const clickerView = (words: string[], clue: string, number: number): BotClickerV
     revealed: words.map(() => false),
     types: words.map(() => null),
     currentTurn: 'red',
-    currentClue: { word: clue, number },
+    currentClue: { word: clue, number, team: 'red' },
     guessesUsed: 0,
     guessesAllowed: number + 1,
 });

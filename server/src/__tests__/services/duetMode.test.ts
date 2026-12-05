@@ -504,3 +504,6 @@ describe('Duet Mode - Edge Cases', () => {
         expect(playerState.types.every((t) => t === null)).toBe(true);
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

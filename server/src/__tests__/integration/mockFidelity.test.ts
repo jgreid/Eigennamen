@@ -293,7 +293,7 @@ describe('mock-vs-real Redis fidelity', () => {
     // real client rejects a numeric cursor, and a number-vs-string terminator
     // never ends. This replicates the production scan loop against real Redis.
     it('a production-style SCAN loop counts room keys with a string cursor', async () => {
-        const redis = getRedis();
+        const redis: R = getRedis();
         await redis.set('room:AAA111', '{}');
         await redis.set('room:BBB222', '{}');
         await redis.set('room:AAA111:players', '[]'); // sub-key, must be excluded
@@ -314,7 +314,7 @@ describe('mock-vs-real Redis fidelity', () => {
 
     it('the real client rejects a numeric SCAN cursor (the shipped bug)', async () => {
         const redis: R = getRedis();
-        // @ts-expect-error deliberately the wrong (numeric) cursor type
+        // deliberately the wrong (numeric) cursor type
         await expect(redis.scan(0, { MATCH: 'room:*', COUNT: 100 })).rejects.toThrow();
     });
 });

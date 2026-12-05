@@ -91,7 +91,7 @@ describe('Player Handlers', () => {
         });
         playerService.getPlayersInRoom.mockResolvedValue([]);
         playerService.getSocketId.mockResolvedValue(null);
-        playerService.removePlayer.mockResolvedValue();
+        playerService.removePlayer.mockResolvedValue(undefined);
         playerService.getRoomStats.mockResolvedValue({});
         // Real one-way derivation through the auto-mocked barrel — broadcasts
         // carry playerId, never sessionId (N1); rosters go through the public
@@ -755,7 +755,7 @@ describe('Player Handlers', () => {
                 isHost: false,
             });
             playerService.getSocketId.mockResolvedValue('nonexistent-socket-id');
-            playerService.removePlayer.mockResolvedValue();
+            playerService.removePlayer.mockResolvedValue(undefined);
             playerService.getPlayersInRoom.mockResolvedValue([]);
 
             await eventHandlers['player:kick']({ targetPlayerId: derivePlayerId('target-session') });
@@ -765,3 +765,6 @@ describe('Player Handlers', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

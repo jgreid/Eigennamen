@@ -152,7 +152,7 @@ describe('Mock harness (helpers/mocks)', () => {
 
         it('should handle rapid lock/unlock cycles without corruption', async () => {
             const lockKey = 'lock:contended';
-            const results = [];
+            const results: any[] = [];
 
             for (let i = 0; i < 20; i++) {
                 const owner = `owner-${i}`;
@@ -298,7 +298,7 @@ describe('Mock harness (helpers/mocks)', () => {
         });
 
         it('should handle subscribe/unsubscribe cycles', async () => {
-            const messages = [];
+            const messages: any[] = [];
             const handler = (message) => messages.push(message);
 
             await mockRedis.subscribe('channel', handler);
@@ -449,3 +449,6 @@ describe('Mock harness (helpers/mocks)', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

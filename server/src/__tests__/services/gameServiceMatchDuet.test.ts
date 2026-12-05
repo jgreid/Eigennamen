@@ -601,7 +601,7 @@ describe('abandonGame', () => {
     });
 
     test('no-ops the rollback for a match game with no round-start snapshot (legacy persisted game)', async () => {
-        const matchGame = createMatchGameState({
+        const matchGame: any = createMatchGameState({
             redMatchScore: 14,
             blueMatchScore: 9,
         });
@@ -978,3 +978,6 @@ describe('v2.2 fixes — classic gameMode is always populated', () => {
         expect(view.gameMode).toBe('classic');
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

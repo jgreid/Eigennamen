@@ -132,7 +132,7 @@ describe('Room Handlers', () => {
         playerService.getPlayersInRoom.mockResolvedValue([]);
         playerService.getTeamMembers.mockResolvedValue([]);
         playerService.getRoomStats.mockResolvedValue({});
-        playerService.invalidateRoomReconnectToken.mockResolvedValue();
+        playerService.invalidateRoomReconnectToken.mockResolvedValue(undefined);
         playerService.generateReconnectionToken.mockResolvedValue('token-123');
         playerService.getExistingReconnectionToken.mockResolvedValue(null);
         // N10: the handler now PEEKs (non-destructively) to validate roomCode /
@@ -145,8 +145,8 @@ describe('Room Handlers', () => {
             valid: true,
             tokenData: { roomCode: 'test-room', sessionId: 'session-1' },
         });
-        playerService.updatePlayer.mockResolvedValue();
-        botService.removeBot.mockResolvedValue();
+        playerService.updatePlayer.mockResolvedValue(undefined);
+        botService.removeBot.mockResolvedValue(undefined);
 
         // Load handlers
         const roomHandlers = require('../../socket/handlers/roomHandlers');
@@ -591,7 +591,7 @@ describe('Room Handlers', () => {
 
         test('handles timeout error gracefully', async () => {
             const timeoutError = new Error('Timed out');
-            timeoutError.code = 'OPERATION_TIMEOUT';
+            (timeoutError as any).code = 'OPERATION_TIMEOUT';
             roomService.getRoom.mockRejectedValue(timeoutError);
 
             await eventHandlers['room:resync']();
@@ -773,7 +773,7 @@ describe('Room Handlers', () => {
 
         test('handles timeout error gracefully', async () => {
             const timeoutError = new Error('Timed out');
-            timeoutError.code = 'OPERATION_TIMEOUT';
+            (timeoutError as any).code = 'OPERATION_TIMEOUT';
             playerService.validateRoomReconnectToken.mockRejectedValue(timeoutError);
 
             await eventHandlers['room:reconnect']({
@@ -1023,3 +1023,6 @@ describe('Room Handlers', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};
