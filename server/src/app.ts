@@ -292,6 +292,13 @@ app.get('/index.html', (_req: Request, res: Response) => {
     res.type('html').send(INDEX_HTML_CONTENT);
 });
 
+// The admin dashboard is served only by the guarded /admin route. Without this,
+// express.static served public/admin.html to anyone (R3); the API behind it was
+// guarded, but the shell itself should not be public either.
+app.get('/admin.html', (_req: Request, res: Response) => {
+    res.redirect(302, '/admin');
+});
+
 // Serve static files (the game client) with caching headers
 app.use(
     express.static(path.join(__dirname, '../public'), {

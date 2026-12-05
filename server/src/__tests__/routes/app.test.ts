@@ -359,6 +359,15 @@ describe('Express Application', () => {
             // Should either return 200 with HTML or 404 if public/index.html doesn't exist in test
             expect([200, 404]).toContain(response.status);
         });
+
+        // R3: the admin shell must only come from the guarded /admin route.
+        it('does not serve admin.html statically; redirects to the guarded /admin', async () => {
+            const response = await request(app).get('/admin.html');
+
+            expect(response.status).toBe(302);
+            expect(response.headers.location).toBe('/admin');
+            expect(response.text).not.toContain('<html');
+        });
     });
 
     describe('SPA Routing', () => {
