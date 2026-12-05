@@ -24,6 +24,13 @@ import {
     BOT_LOCK_BUDGETS,
     BOT_ACTION_BUDGET_MS,
     MANAGEMENT_LOCK_RETRIES,
+    TIMER_LOCK_RETRIES,
+    TIMER_EXPIRY_LOCK_RETRIES,
+    TIMER_START_LOCK_MS,
+    TIMER_START_BUDGET_MS,
+    TIMER_EXPIRE_LOCK_MS,
+    TIMER_RESTART_LOCK_MS,
+    TIMER_RESTART_BUDGET_MS,
 } from '../../utils/lockBudgets';
 import * as gameService from '../../services/gameService';
 import * as botService from '../../services/botService';
@@ -143,5 +150,25 @@ describe('R17b: player-role and bot-manage budgets', () => {
         const lockCall = mockWithLock.mock.calls.find((c: unknown[]) => String(c[0]).startsWith('bot-manage:'));
         expect(lockCall).toBeDefined();
         expect((lockCall as unknown[])[2]).toEqual({ lockTimeout: expected, maxRetries: MANAGEMENT_LOCK_RETRIES });
+    });
+});
+
+describe('R17c: turn-timer lock budgets', () => {
+    const TIMER_OP = TIMEOUTS.TIMER_OPERATION;
+
+    test('timer: covers stopTimer + set', () => {
+        expect(usable(TIMER_START_LOCK_MS)).toBeGreaterThanOrEqual(2 * TIMER_OP);
+        expect(TIMER_START_BUDGET_MS).toBeGreaterThan(lockAcquireBudgetMs(TIMER_LOCK_RETRIES) + TIMER_START_LOCK_MS);
+    });
+
+    test('timer-expire: covers getGame + endTurn waiting for and holding the reveal lock', () => {
+        expect(usable(TIMER_EXPIRE_LOCK_MS)).toBeGreaterThanOrEqual(REDIS + GAME_ACTION_BUDGETS.END_TURN);
+    });
+
+    test('timer-restart: covers getRoom + getGame + startTurnTimer, and its outer timeout covers acquisition', () => {
+        expect(usable(TIMER_RESTART_LOCK_MS)).toBeGreaterThanOrEqual(2 * REDIS + TIMER_START_BUDGET_MS);
+        expect(TIMER_RESTART_BUDGET_MS).toBeGreaterThan(
+            lockAcquireBudgetMs(TIMER_EXPIRY_LOCK_RETRIES) + TIMER_RESTART_LOCK_MS
+        );
     });
 });

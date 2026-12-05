@@ -686,6 +686,30 @@ describe('disconnectHandler', () => {
             expect(opts!.lockTimeout - 500).toBeGreaterThanOrEqual(TIMEOUTS.REDIS_OPERATION + LOCKS.CARD_REVEAL * 1000);
         });
 
+        it('timer-expire and timer-restart pass the derived R17c budgets', async () => {
+            const budgets = require('../../utils/lockBudgets');
+            gameService.getGame.mockResolvedValue({ gameOver: false, currentTurn: 'red' });
+            gameService.endTurn.mockResolvedValue({ currentTurn: 'blue', previousTurn: 'red' });
+            isRedisHealthy.mockResolvedValue(true);
+            const callback = createTimerExpireCallback(jest.fn(), jest.fn().mockResolvedValue({}));
+
+            await callback('ROOM01');
+            // The restart is deferred via setImmediate.
+            await new Promise((r) => setImmediate(r));
+            await new Promise((r) => setImmediate(r));
+
+            expect(optionsFor('timer-expire:')).toEqual({
+                lockTimeout: budgets.TIMER_EXPIRE_LOCK_MS,
+                maxRetries: budgets.TIMER_EXPIRY_LOCK_RETRIES,
+            });
+            // The old flat 5000ms restart lock left 4500ms for getRoom + getGame +
+            // startTurnTimer (which itself waits for the timer: lock).
+            expect(optionsFor('timer-restart:')).toEqual({
+                lockTimeout: budgets.TIMER_RESTART_LOCK_MS,
+                maxRetries: budgets.TIMER_EXPIRY_LOCK_RETRIES,
+            });
+        });
+
         it('host-transfer outlasts three sequential Redis operations', async () => {
             playerService.getPlayer.mockResolvedValue({
                 sessionId: 'sess-1',
@@ -702,7 +726,8 @@ describe('disconnectHandler', () => {
             const opts = optionsFor('host-transfer:');
             expect(opts).toBeDefined();
             // getPlayer + getPlayersInRoom + atomicHostTransfer, each REDIS_OPERATION.
-            expect(opts!.lockTimeout - 500).toBeGreaterThanOrEqual(3 * TIMEOUTS.REDIS_OPERATION);
+            // getPlayer + getPlayersInRoom (sMembers + mGet + cleanup) + atomicHostTransfer (R17c)
+            expect(opts!.lockTimeout - 500).toBeGreaterThanOrEqual(5 * TIMEOUTS.REDIS_OPERATION);
         });
     });
 });

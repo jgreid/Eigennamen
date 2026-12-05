@@ -132,3 +132,31 @@ export const BOT_LOCK_BUDGETS = {
 /** Outer timeout for a caller that runs addBot/removeBot plus a few follow-up reads. */
 export const BOT_ACTION_BUDGET_MS =
     outerBudgetMs(Math.max(...Object.values(BOT_LOCK_BUDGETS)), MANAGEMENT_LOCK_RETRIES) + 4 * TIMEOUTS.REDIS_OPERATION;
+
+/**
+ * Turn-timer lock sites (R17c).
+ *
+ * `timer:` (timerService.startTimer): stopTimer's del + the set, each budgeted at
+ * TIMEOUTS.TIMER_OPERATION. `timer-expire:` (the expiry callback): getGame +
+ * endTurn, which itself waits for and holds the `reveal:` lock. `timer-restart:`
+ * (after an expiry flips the turn): getRoom + getGame + startTurnTimer, which waits
+ * for and holds the `timer:` lock. The old flat 5000ms `timer-restart:` lock gave
+ * its callback 4500ms for work that can take far longer, so a slow restart released
+ * the lock early and a second restart could interleave with it.
+ */
+export const TIMER_LOCK_RETRIES = 5;
+export const TIMER_EXPIRY_LOCK_RETRIES = 3;
+export const TIMER_START_LOCK_MS = 2 * TIMEOUTS.TIMER_OPERATION + SLACK_MS;
+export const TIMER_START_BUDGET_MS = outerBudgetMs(TIMER_START_LOCK_MS, TIMER_LOCK_RETRIES);
+export const TIMER_EXPIRE_LOCK_MS = lockBudgetMs(1, GAME_ACTION_BUDGETS.END_TURN);
+export const TIMER_RESTART_LOCK_MS = lockBudgetMs(2, TIMER_START_BUDGET_MS);
+/** Outer timeout around the restart: lock acquisition + the restart lock's budget. */
+export const TIMER_RESTART_BUDGET_MS = outerBudgetMs(TIMER_RESTART_LOCK_MS, TIMER_EXPIRY_LOCK_RETRIES);
+
+/**
+ * `host-transfer:` on disconnect (R17c): getPlayer + getPlayersInRoom (sMembers +
+ * mGet + an orphan-cleanup write) + atomicHostTransfer. The old 3-op budget missed
+ * getPlayersInRoom's extra calls.
+ */
+export const HOST_TRANSFER_LOCK_MS = lockBudgetMs(5);
+export const HOST_TRANSFER_LOCK_RETRIES = 5;
