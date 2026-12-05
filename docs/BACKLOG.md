@@ -63,7 +63,7 @@ ledger ids, so never renumber. Severity: H / M / L.
 
 | Id | Sev | Item | Status |
 | -- | --- | ---- | ------ |
-| R24 | H | Modal overlays lack `role="dialog"`, `aria-modal`, `aria-labelledby` | open |
+| R24 | H | Modal overlays lack `role="dialog"`, `aria-modal`, `aria-labelledby` | done (`ensureDialogSemantics` in `ui.ts openModal`; `ui.test.ts`) |
 | R25 | M | Board ARIA grid has no rows; 25 Tab stops | open |
 | R26 | M | Shortcuts overlay never takes focus; shortcuts fire underneath | open |
 | R27 | M | Server-error toasts and nickname validation are English in every locale | open |

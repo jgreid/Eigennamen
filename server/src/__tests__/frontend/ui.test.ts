@@ -270,6 +270,45 @@ describe('showErrorModal', () => {
 // ========== MODAL MANAGEMENT ==========
 
 describe('openModal', () => {
+    // R24: every modal overlay must expose dialog semantics to screen readers.
+    test('gives the inner .modal box role=dialog, aria-modal and a heading label', () => {
+        document.body.insertAdjacentHTML(
+            'beforeend',
+            '<div id="sem-modal" class="modal-overlay"><div class="modal"><h2>Settings</h2><button>x</button></div></div>'
+        );
+        openModal('sem-modal');
+        const box = document.querySelector('#sem-modal > .modal')!;
+        expect(box.getAttribute('role')).toBe('dialog');
+        expect(box.getAttribute('aria-modal')).toBe('true');
+        const labelId = box.getAttribute('aria-labelledby')!;
+        expect(document.getElementById(labelId)!.textContent).toBe('Settings');
+        closeModal('sem-modal');
+    });
+
+    test('falls back to the overlay and keeps an existing accessible name', () => {
+        const overlay = document.getElementById('test-modal')!;
+        overlay.setAttribute('aria-label', 'Custom');
+        openModal('test-modal');
+        expect(overlay.getAttribute('role')).toBe('dialog');
+        expect(overlay.getAttribute('aria-label')).toBe('Custom');
+        expect(overlay.hasAttribute('aria-labelledby')).toBe(false);
+    });
+
+    test('every modal overlay in index.html has a heading to name it', () => {
+        const fs = require('fs');
+        const path = require('path');
+        const html = fs.readFileSync(path.join(__dirname, '../../../public/index.html'), 'utf8');
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const overlays = Array.from(doc.querySelectorAll('.modal-overlay')) as HTMLElement[];
+        expect(overlays.length).toBeGreaterThan(0);
+        const unnamed = overlays
+            .filter(
+                (o) => !o.querySelector('h1, h2, h3, [aria-label], [aria-labelledby]') && !o.hasAttribute('aria-label')
+            )
+            .map((o) => o.id);
+        expect(unnamed).toEqual([]);
+    });
+
     test('adds active class to modal', () => {
         openModal('test-modal');
         expect(document.getElementById('test-modal')!.classList.contains('active')).toBe(true);
