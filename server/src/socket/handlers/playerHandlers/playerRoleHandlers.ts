@@ -16,6 +16,7 @@ import { canChangeTeamOrRole } from '../../playerContext';
 import { PlayerError, GameStateError } from '../../../errors/GameError';
 import { safeEmitToRoom } from '../../safeEmit';
 import { withLock } from '../../../utils/distributedLock';
+import { MANAGEMENT_LOCK_RETRIES, PLAYER_HANDLER_TIMEOUT_MS, PLAYER_LOCK_BUDGETS } from '../../../utils/lockBudgets';
 
 interface PlayerTeamInput {
     team: Team | null;
@@ -107,9 +108,10 @@ export default function playerRoleHandlers(io: Server, socket: GameSocket): void
 
                         logger.info(`Player ${ctx.sessionId} joined team ${player.team}`);
                     },
-                    { lockTimeout: 5000, maxRetries: 3 }
+                    { lockTimeout: PLAYER_LOCK_BUDGETS.SET_TEAM, maxRetries: MANAGEMENT_LOCK_RETRIES }
                 );
-            }
+            },
+            PLAYER_HANDLER_TIMEOUT_MS
         )
     );
 
@@ -180,9 +182,10 @@ export default function playerRoleHandlers(io: Server, socket: GameSocket): void
 
                         return { player };
                     },
-                    { lockTimeout: 5000, maxRetries: 3 }
+                    { lockTimeout: PLAYER_LOCK_BUDGETS.SET_ROLE, maxRetries: MANAGEMENT_LOCK_RETRIES }
                 );
-            }
+            },
+            PLAYER_HANDLER_TIMEOUT_MS
         )
     );
 
@@ -281,9 +284,10 @@ export default function playerRoleHandlers(io: Server, socket: GameSocket): void
 
                         logger.info(`Player ${ctx.sessionId} set team=${player.team} role=${player.role} (atomic)`);
                     },
-                    { lockTimeout: 5000, maxRetries: 3 }
+                    { lockTimeout: PLAYER_LOCK_BUDGETS.SET_TEAM_ROLE, maxRetries: MANAGEMENT_LOCK_RETRIES }
                 );
-            }
+            },
+            PLAYER_HANDLER_TIMEOUT_MS
         )
     );
 }

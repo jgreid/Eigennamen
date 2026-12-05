@@ -20,6 +20,7 @@ import { strategyLabel } from '../bots/strategies/registry';
 import { botConfigSchema } from '../validators/botSchemas';
 import { ATOMIC_JOIN_SCRIPT } from '../scripts';
 import { withLock } from '../utils/distributedLock';
+import { BOT_LOCK_BUDGETS, MANAGEMENT_LOCK_RETRIES } from '../utils/lockBudgets';
 import type { BotConfig } from '../bots/strategies/types';
 import { noteRoomHasBot, noteBotRemoved } from '../bots/botRoomCache';
 
@@ -49,8 +50,8 @@ export async function addBot(roomCode: string, opts: AddBotOptions): Promise<Pla
     // (connected) bot, so the remaining unlocked window is the narrow
     // simultaneous-first-claim case, which yields only a dormant duplicate seat.
     return withLock(`bot-manage:${roomCode}`, () => addBotLocked(roomCode, opts), {
-        lockTimeout: 5000,
-        maxRetries: 3,
+        lockTimeout: BOT_LOCK_BUDGETS.ADD,
+        maxRetries: MANAGEMENT_LOCK_RETRIES,
     });
 }
 
@@ -183,8 +184,8 @@ export async function removeBot(roomCode: string, sessionId: string): Promise<vo
     // seat-occupancy check, and so the controller's pre-apply seat re-check
     // (botMayStillAct) and this removal serialize on the room (R19).
     return withLock(`bot-manage:${roomCode}`, () => removeBotLocked(roomCode, sessionId), {
-        lockTimeout: 5000,
-        maxRetries: 3,
+        lockTimeout: BOT_LOCK_BUDGETS.REMOVE,
+        maxRetries: MANAGEMENT_LOCK_RETRIES,
     });
 }
 
