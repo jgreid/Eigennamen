@@ -172,9 +172,28 @@ function focusFirstFocusable(container: HTMLElement): void {
     target.focus();
 }
 
+/**
+ * Give a modal overlay dialog semantics (R24): `role="dialog"`, `aria-modal`
+ * and an accessible name from its first heading. Applied to the inner `.modal`
+ * box (the overlay itself is just the backdrop), falling back to the overlay
+ * when there is no inner box. Idempotent, and markup that already declares
+ * these attributes is left alone.
+ */
+export function ensureDialogSemantics(modal: HTMLElement): void {
+    const dialog = modal.querySelector<HTMLElement>(':scope > .modal') ?? modal;
+    if (!dialog.hasAttribute('role')) dialog.setAttribute('role', 'dialog');
+    if (!dialog.hasAttribute('aria-modal')) dialog.setAttribute('aria-modal', 'true');
+    if (dialog.hasAttribute('aria-labelledby') || dialog.hasAttribute('aria-label')) return;
+    const heading = dialog.querySelector<HTMLElement>('h1, h2, h3');
+    if (!heading) return;
+    if (!heading.id) heading.id = `${modal.id || 'modal'}-title`;
+    dialog.setAttribute('aria-labelledby', heading.id);
+}
+
 export function openModal(modalId: string): void {
     const modal = document.getElementById(modalId);
     if (!modal) return;
+    ensureDialogSemantics(modal);
 
     // Prevent unbounded stack growth (defensive — normal usage stays under 3)
     if (modalStack.length >= MAX_MODAL_STACK_SIZE) {

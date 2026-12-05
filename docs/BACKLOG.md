@@ -21,7 +21,7 @@ ledger ids, so never renumber. Severity: H / M / L.
 | -- | --- | ---- | ------ |
 | R17 | M | Lock budgets shorter than the inner operation (P0-3 invariant) | game paths done (`utils/lockBudgets.ts`); player-role handlers and `botService` still use 5 s budgets around 5–7 Redis calls (R17b) |
 | R18 | M | WATCH/MULTI transactions share one Redis connection, so isolation is not guaranteed; move the five WATCH paths into Lua | open |
-| R14 | L | `playerSchema.team` nullable but not optional; Upstash null-drop can make `getPlayer` fail | open |
+| R14 | L | `playerSchema.team` nullable but not optional; Upstash null-drop can make `getPlayer` fail | done (absent team reads as null; `playerService.test.ts`) |
 | R4 | L | Two humans can end up holding one team's spymaster seat after a reconnect | open |
 | R8 | M | Room `status` never leaves `'playing'`; REST and admin show idle rooms as playing | open |
 | R13 | L | Offline queue can replay `game:endTurn` into a later turn after reconnect | open |
@@ -38,7 +38,7 @@ ledger ids, so never renumber. Severity: H / M / L.
 
 | Id | Sev | Item | Status |
 | -- | --- | ---- | ------ |
-| R78 | M | Jest `coverageThreshold` sits inside each project config, where Jest ignores it ("not supported in an individual project configuration"), so the documented 80/75/85/80 and 70 thresholds are not enforced | open |
+| R78 | M | Jest `coverageThreshold` sits inside each project config, where Jest ignores it ("not supported in an individual project configuration"), so the documented 80/75/85/80 and 70 thresholds are not enforced | done: moved to the root as ratchets (backend 87/77/84/88, frontend 87/72/78/89) |
 | N27b | L | Frontend test suites (`src/__tests__/frontend/**`) are still not type-checked; add a config extending `tsconfig.frontend.json` | open |
 | R76 | L | `GameState.history` entries don't satisfy `gameHistory`'s `HistoryEntry` (forfeit `winner` is `null` vs `undefined`); tests cast around it in `luaScripts.test.ts` | open |
 | R77 | L | Duet `'green'` cards are outside the `CardType` union (see `luaGameOps.ts:135`); tests cast | open |
@@ -63,7 +63,7 @@ ledger ids, so never renumber. Severity: H / M / L.
 
 | Id | Sev | Item | Status |
 | -- | --- | ---- | ------ |
-| R24 | H | Modal overlays lack `role="dialog"`, `aria-modal`, `aria-labelledby` | open |
+| R24 | H | Modal overlays lack `role="dialog"`, `aria-modal`, `aria-labelledby` | done (`ensureDialogSemantics` in `ui.ts openModal`; `ui.test.ts`) |
 | R25 | M | Board ARIA grid has no rows; 25 Tab stops | open |
 | R26 | M | Shortcuts overlay never takes focus; shortcuts fire underneath | open |
 | R27 | M | Server-error toasts and nickname validation are English in every locale | open |

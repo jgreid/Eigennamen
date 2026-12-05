@@ -161,9 +161,10 @@ then `frontend/game/`, then the bot engine (`bots/engine.ts`) and `npm run bots:
 - Security: Zod at every entry point with NFKC normalisation; strict CSP (no
   `unsafe-inline`); logs truncate sessionIds to 8 chars and mask tokens and secrets;
   GitHub Actions pinned to commit SHAs.
-- Tests: Jest projects `backend` (node; thresholds 80/75/85/80 for
-  statements/branches/functions/lines) and `frontend` (jsdom; 70 across the board),
-  configured in `jest.config.ts.js`. Mocks reset between tests (`clearMocks`, `restoreMocks`).
+- Tests: Jest projects `backend` (node) and `frontend` (jsdom) in `jest.config.ts.js`.
+  Coverage thresholds are ratchets at the config root (Jest ignores them inside a
+  project): raise them when coverage grows, never lower them. CI enforces them via
+  `--coverage`. Mocks reset between tests (`clearMocks`, `restoreMocks`).
 
 ## Invariants — keep these true
 
