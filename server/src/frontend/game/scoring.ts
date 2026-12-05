@@ -74,7 +74,9 @@ export function updateMatchScoreboard(): void {
     const matchScoreboard = document.getElementById('match-scoreboard');
     if (!matchScoreboard) return;
 
-    if (!isMatchMode()) {
+    // Match mode only exists in multiplayer; standalone keeps the state.gameMode
+    // default ('match') but must never show a scoreboard (R10).
+    if (!isMatchMode() || !state.isMultiplayerMode) {
         matchScoreboard.hidden = true;
         return;
     }

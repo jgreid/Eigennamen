@@ -698,6 +698,25 @@ describe('multiplayerSync', () => {
             expect(state.currentRoomId).toBeNull();
         });
 
+        // R10: standalone never refreshes the match scoreboard, so leaving must
+        // refresh it (with multiplayer off, which hides it).
+        it('refreshes the match scoreboard after multiplayer state is cleared', () => {
+            const { getClient, isClientConnected } = require('../../frontend/clientAccessor');
+            (isClientConnected as jest.Mock).mockReturnValue(false);
+            (getClient as jest.Mock).mockReturnValue(null);
+            const { updateMatchScoreboard } = require('../../frontend/game');
+            let multiplayerAtCall: boolean | undefined;
+            (updateMatchScoreboard as jest.Mock).mockImplementation(() => {
+                multiplayerAtCall = state.isMultiplayerMode;
+            });
+            state.isMultiplayerMode = true;
+
+            leaveMultiplayerMode();
+
+            expect(updateMatchScoreboard).toHaveBeenCalled();
+            expect(multiplayerAtCall).toBe(false);
+        });
+
         it('calls leaveRoom when connected', () => {
             const leaveRoom = jest.fn();
             const { getClient, isClientConnected } = require('../../frontend/clientAccessor');

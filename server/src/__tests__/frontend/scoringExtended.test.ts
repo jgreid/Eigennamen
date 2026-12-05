@@ -61,6 +61,7 @@ function resetState(): void {
     state.teamNames = { red: 'Red', blue: 'Blue' };
     state.clickerTeam = null;
     state.gameMode = 'match';
+    state.isMultiplayerMode = true;
     state.cachedElements.redRemaining = null;
     state.cachedElements.blueRemaining = null;
     state.cachedElements.redTeamName = null;
@@ -104,6 +105,19 @@ describe('updateMatchScoreboard', () => {
         setupMatchDOM();
         document.getElementById('match-scoreboard')!.hidden = false;
         state.gameMode = 'classic';
+
+        updateMatchScoreboard();
+
+        expect(document.getElementById('match-scoreboard')!.hidden).toBe(true);
+    });
+
+    // R10: standalone keeps gameMode 'match' as its default but has no match,
+    // so a scoreboard left over from a match room must hide.
+    test('hides scoreboard outside multiplayer even when gameMode is match', () => {
+        setupMatchDOM();
+        document.getElementById('match-scoreboard')!.hidden = false;
+        state.gameMode = 'match';
+        state.isMultiplayerMode = false;
 
         updateMatchScoreboard();
 

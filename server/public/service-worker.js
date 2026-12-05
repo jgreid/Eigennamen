@@ -26,7 +26,7 @@ const OFFLINE_ASSETS = [
     '/css/multiplayer.css',
     '/css/setup.css',
     '/css/replay.css',
-    '/js/modules/app.js?v=5d431ff5',
+    '/js/modules/app.js?v=543fcb13',
     '/js/app-fallback.js',
     '/js/modules/chunks/chunk-OHD2YPFB.js',
     '/js/modules/chunks/history-RC4U6TPK.js',
