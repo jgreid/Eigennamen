@@ -11,8 +11,14 @@
 --          nil if timer not found, paused, or expired
 --          'CORRUPTED_DATA' if stored JSON is malformed
 
+-- Fallback clock (R21): Redis server time in ms when the caller omits ARGV
+local function serverNowMs()
+    local t = redis.call('TIME')
+    return tonumber(t[1]) * 1000 + math.floor(tonumber(t[2]) / 1000)
+end
+
 local timerKey = KEYS[1]
-local secondsToAdd = tonumber(ARGV[1])
+local secondsToAdd = tonumber(ARGV[1]) or 0
 local instanceId = ARGV[2]
 
 local timerData = redis.call('GET', timerKey)
@@ -28,7 +34,7 @@ if timer.paused then
     return nil
 end
 
-local now = tonumber(ARGV[3])
+local now = tonumber(ARGV[3]) or serverNowMs()
 local remainingMs = timer.endTime - now
 if remainingMs <= 0 then
     return nil

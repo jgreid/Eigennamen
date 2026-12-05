@@ -175,3 +175,27 @@ describe('Lua Script Validation', () => {
         });
     });
 });
+
+// R21 / CLAUDE.md invariant: every tonumber(ARGV[n]) carries a fallback default
+// or an explicit nil guard, so a missing argument can't turn into a Lua
+// arithmetic error (or a nil TTL passed to SET ... EX) mid-script.
+describe('tonumber(ARGV) fallbacks', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const dir = path.join(__dirname, '../../scripts');
+    const files: string[] = fs.readdirSync(dir).filter((f: string) => f.endsWith('.lua'));
+
+    it.each(files)('%s guards every numeric argument', (file) => {
+        const src: string = fs.readFileSync(path.join(dir, file), 'utf8');
+        const unguarded: string[] = [];
+        const re = /local (\w+) = (?:ARGV\[\d+\] and )?tonumber\(ARGV\[\d+\]\)(.*)$/gm;
+        let m: RegExpExecArray | null;
+        while ((m = re.exec(src)) !== null) {
+            const [, name, rest] = m;
+            if (/^\s*or\b/.test(rest as string)) continue;
+            const guard = new RegExp(`(not ${name}\\b|${name} == nil|if ${name} then|and ${name} and)`);
+            if (!guard.test(src)) unguarded.push(name as string);
+        }
+        expect(unguarded).toEqual([]);
+    });
+});

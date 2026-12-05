@@ -14,8 +14,7 @@ local sessionKey = KEYS[1]
 local tokenKey = KEYS[2]
 local newToken = ARGV[1]
 local tokenData = ARGV[2]
-local ttl = tonumber(ARGV[3])
-
+local ttl = tonumber(ARGV[3]) or 300 -- RECONNECTION_TOKEN_TTL_SECONDS default
 -- Try to get existing token for this session
 local existing = redis.call('GET', sessionKey)
 if existing then

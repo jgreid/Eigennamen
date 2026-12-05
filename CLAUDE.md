@@ -182,7 +182,7 @@ that has a regression test; the ids point into the frozen ledgers.
 **Redis / Lua contracts**
 
 - Nullable fields in a Lua script's JSON _result_ are OMITTED, never encoded as JSON null: Upstash's Lua emulation (Fly.io managed Redis) drops null-valued object fields where real Redis's cjson emits null, which once made `revealResultSchema` reject every committed mid-game reveal. The TS schema maps absence back to null (`luaGameOps.ts`). Follow this contract for any new nullable Lua result field
-- Every new `tonumber(ARGV[])` call carries a fallback default (older scripts still missing them are backlog R21); `hostTransfer.lua` falls back to 24h TTL when a room key has no expiry
+- Every `tonumber(ARGV[])` call carries a fallback default or an explicit nil guard (R21; `luaScriptValidation.test.ts` checks every script); timestamps fall back to Redis `TIME`; `hostTransfer.lua` falls back to 24h TTL when a room key has no expiry
 - `revealCard.lua`, `endTurn.lua`, and `submitClue.lua` reject mutations on a paused game atomically (`GAME_PAUSED`), independent of the handler's cached-state check; `pauseGame`/`resumeGame` emit `notifyGameMutation` so bots and clients react
 - Game-state array mismatches (types vs revealed) throw `GameStateError.corrupted()` — never silently propagate truncated data
 - The Redis-read `playerSchema` role enum MUST stay in sync with `setRole.lua`, `validators/playerSchemas.ts`, and the `Role` type (all five roles) — a missing role makes `getPlayer()` delete those records as corrupted; `safeTeamSwitch.lua` demotes all team-bound roles on a team switch

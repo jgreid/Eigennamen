@@ -12,11 +12,16 @@
 --          nil if the player key does not exist
 --          'CORRUPTED_DATA' if stored JSON is malformed
 
+-- Fallback clock (R21): Redis server time in ms when the caller omits ARGV
+local function serverNowMs()
+    local t = redis.call('TIME')
+    return tonumber(t[1]) * 1000 + math.floor(tonumber(t[2]) / 1000)
+end
+
 local playerKey = KEYS[1]
 local updatesJson = ARGV[1]
-local ttl = tonumber(ARGV[2])
-local now = tonumber(ARGV[3])
-
+local ttl = tonumber(ARGV[2]) or 86400
+local now = tonumber(ARGV[3]) or serverNowMs()
 -- Read current player data
 local playerData = redis.call('GET', playerKey)
 if not playerData then

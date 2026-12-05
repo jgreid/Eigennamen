@@ -1,6 +1,12 @@
+-- Fallback clock (R21): Redis server time in ms when the caller omits ARGV
+local function serverNowMs()
+    local t = redis.call('TIME')
+    return tonumber(t[1]) * 1000 + math.floor(tonumber(t[2]) / 1000)
+end
+
 local gameKey = KEYS[1]
 local index = tonumber(ARGV[1])
-local timestamp = tonumber(ARGV[2])
+local timestamp = tonumber(ARGV[2]) or serverNowMs()
 local playerNickname = ARGV[3]
 local maxHistoryEntries = tonumber(ARGV[4])
 if maxHistoryEntries == nil or maxHistoryEntries < 1 then maxHistoryEntries = 100 end

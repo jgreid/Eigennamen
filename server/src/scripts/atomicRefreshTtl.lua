@@ -17,8 +17,7 @@ local playersKey = KEYS[2]
 local gameKey = KEYS[3]
 local redTeamKey = KEYS[4]
 local blueTeamKey = KEYS[5]
-local ttl = tonumber(ARGV[1])
-
+local ttl = tonumber(ARGV[1]) or 86400
 -- Refresh room TTL (only if key exists)
 if redis.call('EXISTS', roomKey) == 1 then
     redis.call('EXPIRE', roomKey, ttl)

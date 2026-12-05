@@ -14,8 +14,7 @@ local gameKey = KEYS[1]
 local roomKey = KEYS[2]
 local playersKey = KEYS[3]
 local gameJson = ARGV[1]
-local ttl = tonumber(ARGV[2])
-
+local ttl = tonumber(ARGV[2]) or 86400
 -- Verify room exists before writing game state
 local roomData = redis.call('GET', roomKey)
 if not roomData then

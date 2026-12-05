@@ -11,8 +11,7 @@
 local roomKey = KEYS[1]
 local sessionId = ARGV[1]
 local settingsJson = ARGV[2]
-local ttl = tonumber(ARGV[3])
-
+local ttl = tonumber(ARGV[3]) or 86400
 local roomData = redis.call('GET', roomKey)
 if not roomData then
     return cjson.encode({error = 'ROOM_NOT_FOUND'})

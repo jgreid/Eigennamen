@@ -13,12 +13,11 @@
 
 local playersKey = KEYS[1]
 local roomKey = KEYS[2]
-local maxPlayers = tonumber(ARGV[1])
+local maxPlayers = tonumber(ARGV[1]) or 20
 local sessionId = ARGV[2]
 local playerData = ARGV[3]
 local playerKey = ARGV[4]
-local playerTTL = tonumber(ARGV[5])
-
+local playerTTL = tonumber(ARGV[5]) or 86400
 -- Verify room still exists (prevents orphaned player sets if room was deleted between getRoom and this script)
 if redis.call('EXISTS', roomKey) == 0 then
     return -2

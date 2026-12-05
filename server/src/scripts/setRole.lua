@@ -1,10 +1,15 @@
+-- Fallback clock (R21): Redis server time in ms when the caller omits ARGV
+local function serverNowMs()
+    local t = redis.call('TIME')
+    return tonumber(t[1]) * 1000 + math.floor(tonumber(t[2]) / 1000)
+end
+
 local playerKey = KEYS[1]
 local roomPlayersKey = KEYS[2]
 local newRole = ARGV[1]
 local sessionId = ARGV[2]
-local ttl = tonumber(ARGV[3])
-local now = tonumber(ARGV[4])
-
+local ttl = tonumber(ARGV[3]) or 86400
+local now = tonumber(ARGV[4]) or serverNowMs()
 -- Defense-in-depth: Validate role is one of allowed values
 -- JS already validates via Zod schema, but Lua should also check
 local allowedRoles = {spymaster = true, clicker = true, advisor = true, observer = true, spectator = true}

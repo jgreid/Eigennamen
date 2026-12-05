@@ -6,9 +6,14 @@
 --
 -- Returns: JSON `{expired, remainingSeconds, ...}` on success
 
-local timerKey = KEYS[1]
-local nowMs = tonumber(ARGV[1])
+-- Fallback clock (R21): Redis server time in ms when the caller omits ARGV
+local function serverNowMs()
+    local t = redis.call('TIME')
+    return tonumber(t[1]) * 1000 + math.floor(tonumber(t[2]) / 1000)
+end
 
+local timerKey = KEYS[1]
+local nowMs = tonumber(ARGV[1]) or serverNowMs()
 local timerData = redis.call('GET', timerKey)
 if not timerData then
     return nil
