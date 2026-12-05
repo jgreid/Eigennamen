@@ -132,6 +132,31 @@ describe('pubSubHealth', () => {
             attachToClients(pub, sub);
             attachToClients(pub, sub); // should not throw or double-interval
         });
+
+        // R23: re-attaching used to removeAllListeners('error'), which also
+        // dropped config/redis.ts's error loggers.
+        test("keeps other modules' error listeners and does not accumulate its own", () => {
+            const { EventEmitter } = require('events');
+            const makeClient = () => Object.assign(new EventEmitter(), { ping: jest.fn().mockResolvedValue('PONG') });
+            const pub = makeClient();
+            const sub = makeClient();
+            const pubLogger = jest.fn();
+            const subLogger = jest.fn();
+            pub.on('error', pubLogger);
+            sub.on('error', subLogger);
+
+            attachToClients(pub, sub);
+            attachToClients(pub, sub);
+            attachToClients(pub, sub);
+
+            expect(pub.listenerCount('error')).toBe(2);
+            expect(pub.listenerCount('ready')).toBe(1);
+            expect(sub.listenerCount('error')).toBe(2);
+
+            pub.emit('error', new Error('boom'));
+            expect(pubLogger).toHaveBeenCalledTimes(1);
+            expect(getHealth().consecutiveFailures).toBe(1);
+        });
     });
 
     describe('pingClients', () => {
