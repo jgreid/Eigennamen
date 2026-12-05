@@ -104,5 +104,5 @@ modelling, then I8 room deep links and I7 PWA install polish.
 | Date | Items | PR |
 | ---- | ----- | -- |
 | 2026-12-05 | Combined dependency/security bump (P3-4 minor/patch; 15 Dependabot PRs) | #627 |
-| 2026-12-05 | CLAUDE.md rewrite, this backlog, ledgers frozen | (step 2 PR) |
+| 2026-12-05 | CLAUDE.md rewrite, this backlog, ledgers frozen | #628 |
 | 2026-12-05 | N27: backend test type errors 3,471 → 0, `typecheck:test` gates CI; fixed a stale `guesser` role fixture, a drift-guard fixture missing `wordListName`/`endReason`, and a semantic test that would crash on weighted edges | (step 5 PR) |
