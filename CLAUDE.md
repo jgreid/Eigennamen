@@ -180,6 +180,7 @@ that has a regression test; the ids point into the frozen ledgers.
 - `addBot` and `removeBot` run under a per-room `bot-manage:` lock so simultaneous `bot:add` calls can't double-seat the same team+role and a remove can't interleave with an add's seat check
 - The deferred room-sync path (`playerRoomSync` / `playerContext.updateSocketRooms`) guards `socket.join()`/`socket.leave()` on `socket.connected`, so a socket that disconnected mid-handler is not re-added to rooms
 - `notifyGameMutation` runs each listener in its own try/catch — it fires synchronously inside game write paths, so a throwing listener must not abort the others or poison the committed mutation
+- Once a game action's Lua op commits, its follow-up steps in `socket/handlers/gameActions.ts` (timer stop/restart, match-round finalization, history, TTL refresh) run through `afterCommit`, which logs and continues: a side-effect failure must not skip `game:over` or report a landed move as failed (R85)
 
 **Redis / Lua contracts**
 
