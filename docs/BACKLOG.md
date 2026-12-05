@@ -23,7 +23,7 @@ ledger ids, so never renumber. Severity: H / M / L.
 | R18 | M | WATCH/MULTI transactions share one Redis connection, so isolation is not guaranteed; move the five WATCH paths into Lua | open |
 | R14 | L | `playerSchema.team` nullable but not optional; Upstash null-drop can make `getPlayer` fail | done (absent team reads as null; `playerService.test.ts`) |
 | R4 | L | Two humans can end up holding one team's spymaster seat after a reconnect | open |
-| R8 | M | Room `status` never leaves `'playing'`; REST and admin show idle rooms as playing | open |
+| R8 | M | Room `status` never leaves `'playing'`; REST and admin show idle rooms as playing | done: derived from the game key (`services/room/status.ts`; `routes.test.ts`, `adminRoutes.test.ts`). The stored field and the unused `ATOMIC_SET_ROOM_STATUS_SCRIPT` remain (R32) |
 | R13 | L | Offline queue can replay `game:endTurn` into a later turn after reconnect | open |
 | R10 | L | Stale match scoreboard after leaving a match room | open |
 | R3 | L | Static `public/admin.html` served unauthenticated (UI shell only; API is guarded) | open |

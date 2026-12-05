@@ -5,6 +5,7 @@ import express from 'express';
 import rateLimit from 'express-rate-limit';
 import * as roomService from '../services/roomService';
 import * as playerService from '../services/playerService';
+import { getRoomStatus } from '../services/room/status';
 import { validateParams } from '../middleware/validation';
 import { API_RATE_LIMITS } from '../config/constants';
 import { roomCodeSchema } from '../validators/roomSchemas';
@@ -84,10 +85,12 @@ router.get(
 
             // Return public room info
             const players: Player[] = await playerService.getPlayersInRoom(req.params.code);
+            // Derived from the game, not the stored field, which never left 'playing' (R8).
+            const status = await getRoomStatus(req.params.code);
             res.json({
                 room: {
                     code: room.code,
-                    status: room.status,
+                    status,
                     settings: {
                         teamNames: room.settings.teamNames,
                         allowSpectators: room.settings.allowSpectators,

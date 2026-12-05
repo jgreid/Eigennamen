@@ -384,6 +384,35 @@ describe('Admin Routes', () => {
             expect(response.body.rooms[1].code).toBe('XYZ789');
         });
 
+        it('derives each room status from its game, not the stored field (R8)', async () => {
+            const base = { hostSessionId: 'h', settings: { teamNames: { red: 'Red', blue: 'Blue' } } };
+            // All three were stored as 'playing': the field was never written after the first game.
+            mockRedisStorage.set(
+                'room:LIVE01',
+                JSON.stringify({ ...base, code: 'LIVE01', status: 'playing', createdAt: 3 })
+            );
+            mockRedisStorage.set(
+                'room:DONE01',
+                JSON.stringify({ ...base, code: 'DONE01', status: 'playing', createdAt: 2 })
+            );
+            mockRedisStorage.set(
+                'room:IDLE01',
+                JSON.stringify({ ...base, code: 'IDLE01', status: 'playing', createdAt: 1 })
+            );
+            mockRedisStorage.set('room:LIVE01:game', JSON.stringify({ gameOver: false }));
+            mockRedisStorage.set('room:DONE01:game', JSON.stringify({ gameOver: true }));
+
+            const response = await request(app)
+                .get('/admin/api/rooms')
+                .set('Authorization', createAuthHeader('admin', TEST_PASSWORD))
+                .expect(200);
+
+            const statusByCode = Object.fromEntries(
+                response.body.rooms.map((r: { code: string; status: string }) => [r.code, r.status])
+            );
+            expect(statusByCode).toEqual({ LIVE01: 'playing', DONE01: 'finished', IDLE01: 'waiting' });
+        });
+
         it('should not include sensitive room data', async () => {
             const room = {
                 code: 'SECRET',
