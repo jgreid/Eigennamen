@@ -346,6 +346,9 @@ export function queueOrEmit(host: ConnectionHost, event: string, data: Record<st
     if (host.connected && host.socket?.connected) {
         host.socket.emit(event, data);
     } else {
+        // Only events that are still correct whenever they land. Turn-bound game
+        // actions (game:endTurn, reveals, clues) are never queued: replayed after a
+        // reconnect they could act on a later turn than the one the user saw (R13).
         const queueableEvents = [
             'chat:message',
             'chat:spectator',
@@ -353,7 +356,6 @@ export function queueOrEmit(host: ConnectionHost, event: string, data: Record<st
             'player:setRole',
             'player:setTeamRole',
             'player:setNickname',
-            'game:endTurn',
         ];
         if (queueableEvents.includes(event) && host._offlineQueue.length < host._offlineQueueMaxSize) {
             host._offlineQueue.push({ event, data, timestamp: Date.now(), roomCode: host.roomCode });

@@ -16,7 +16,7 @@ const OFFLINE_ASSETS = [
     '/icons/icon-180.png',
     '/icons/icon.svg',
     '/js/socket.io.min.js?v=9336af8f',
-    '/js/socket-client.js?v=21f16823',
+    '/js/socket-client.js?v=0024f63c',
     '/css/variables.css',
     '/css/layout.css',
     '/css/components.css',
