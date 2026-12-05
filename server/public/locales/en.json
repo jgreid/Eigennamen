@@ -202,6 +202,7 @@
     "newHost": "{{name}} is now the host",
     "botStalled": "A bot on the {{team}} team got stuck, so its turn was ended automatically",
     "botSeatReclaimed": "Welcome back! A bot covering your {{team}} team seat has been removed",
+    "seatTakenOnReconnect": "{{name}} is back, but {{holder}} now holds the {{team}} {{role}} seat. {{name}} was moved off it",
     "serverShutdown": "The server is restarting for an update. This game can't be resumed — you'll be returned to the home screen.",
     "playerDisconnected": "{{name}} disconnected",
     "playerReconnected": "{{name}} reconnected",

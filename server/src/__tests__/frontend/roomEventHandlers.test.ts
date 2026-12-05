@@ -232,6 +232,19 @@ describe('roomWarning', () => {
         expect(mockRequestResync).not.toHaveBeenCalled();
     });
 
+    test('shows a localized warning on SEAT_TAKEN_ON_RECONNECT (R4)', () => {
+        emit('roomWarning', {
+            code: 'SEAT_TAKEN_ON_RECONNECT',
+            message: 'Ada reconnected, but Bea now holds their spymaster seat',
+            team: 'red',
+            nickname: 'Ada',
+            role: 'spymaster',
+            heldBy: 'Bea',
+        });
+        expect(showToast).toHaveBeenCalledWith('multiplayer.seatTakenOnReconnect:Ada', 'warning');
+        expect(mockRequestResync).not.toHaveBeenCalled();
+    });
+
     test('shows a localized toast on SERVER_SHUTDOWN so a deploy restart is explained (B5)', () => {
         emit('roomWarning', { code: 'SERVER_SHUTDOWN', message: 'The server is restarting for an update.' });
         expect(showToast).toHaveBeenCalledWith('multiplayer.serverShutdown', 'warning');

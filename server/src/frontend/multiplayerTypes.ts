@@ -315,6 +315,10 @@ export interface RoomWarningData {
     code?: string;
     message?: string;
     team?: 'red' | 'blue';
+    /** SEAT_TAKEN_ON_RECONNECT (R4): who returned, which seat, who holds it now. */
+    nickname?: string;
+    role?: string;
+    heldBy?: string;
 }
 
 export interface AckResult {

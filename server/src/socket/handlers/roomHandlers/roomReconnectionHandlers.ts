@@ -16,7 +16,12 @@ import { withTimeout, TIMEOUTS } from '../../../utils/timeout';
 import { withLock } from '../../../utils/distributedLock';
 import { safeEmitToRoom } from '../../safeEmit';
 import { incrementCounter, METRIC_NAMES } from '../../../utils/metrics';
-import { sendTimerStatus, sendSpymasterViewIfNeeded, computeFallbackStats } from '../roomHandlerUtils';
+import {
+    sendTimerStatus,
+    sendSpymasterViewIfNeeded,
+    computeFallbackStats,
+    announceReconnectSeatConflict,
+} from '../roomHandlerUtils';
 
 /** Roles a bot can ever occupy (services/botService.ts's AddBotOptions). */
 const BOT_ELIGIBLE_ROLES = new Set(['spymaster', 'clicker', 'advisor']);
@@ -203,17 +208,38 @@ export default function roomReconnectionHandlers(io: Server, socket: GameSocket)
                     // (grace-window). Evict it now so the reconnecting human doesn't
                     // race a still-acting bot for the same team+role.
                     await evictStandInBotIfAny(io, code, player);
+
+                    // R4: a HUMAN may hold the seat now (setRole lets a disconnected
+                    // holder's seat be taken). Move this returning player off it
+                    // before computing their view. Best-effort, like the eviction.
+                    let seatConflict: playerService.ReconnectSeatConflict | null = null;
+                    try {
+                        seatConflict = await playerService.resolveReconnectSeatConflict(
+                            socket.sessionId,
+                            !!game && !game.gameOver
+                        );
+                    } catch (seatErr) {
+                        logger.warn(`Seat-conflict check during reconnect failed: ${(seatErr as Error).message}`);
+                    }
+                    const seated: Player = seatConflict?.player ?? player;
                     const freshPlayers = await playerService.getPlayersInRoom(code).catch(() => players);
 
                     let gameState: PlayerGameState | null = null;
                     if (game) {
-                        gameState = gameService.getGameStateForPlayer(game, player);
+                        gameState = gameService.getGameStateForPlayer(game, seated);
                     }
 
-                    return { room: freshRoom ?? room, player, players: freshPlayers, game, gameState };
+                    return {
+                        room: freshRoom ?? room,
+                        player: seated,
+                        players: freshPlayers,
+                        game,
+                        gameState,
+                        seatConflict,
+                    };
                 })();
 
-                const { room, player, players, game, gameState } = await withTimeout(
+                const { room, player, players, game, gameState, seatConflict } = await withTimeout(
                     reconnectPromise,
                     TIMEOUTS.RECONNECT,
                     'room:reconnect'
@@ -272,6 +298,10 @@ export default function roomReconnectionHandlers(io: Server, socket: GameSocket)
                     nickname: player.nickname,
                     team: player.team,
                 });
+
+                if (seatConflict) {
+                    announceReconnectSeatConflict(io, code, player, seatConflict);
+                }
 
                 // Track successful reconnection
                 incrementCounter(METRIC_NAMES.RECONNECTIONS, 1, { roomCode: code, success: 'true' });

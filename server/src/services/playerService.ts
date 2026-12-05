@@ -471,8 +471,15 @@ export type { PublicPlayer, SelfPlayer } from './player/queries';
 export { derivePlayerId, PUBLIC_PLAYER_ID_LENGTH, PUBLIC_PLAYER_ID_REGEX } from './player/publicId';
 
 // Mutation functions (extracted to player/mutations.ts)
-import { setTeam as _setTeam, setRole as _setRole, setNickname as _setNickname } from './player/mutations';
+import {
+    setTeam as _setTeam,
+    setRole as _setRole,
+    setNickname as _setNickname,
+    resolveReconnectSeatConflict as _resolveReconnectSeatConflict,
+} from './player/mutations';
+export type { ReconnectSeatConflict } from './player/mutations';
 export const setTeam = _setTeam;
+export const resolveReconnectSeatConflict = _resolveReconnectSeatConflict;
 export const setRole = _setRole;
 export const setNickname = _setNickname;
 

@@ -21,6 +21,11 @@ const { sel, createRoom, selectTeam, addBot } = require('./helpers');
  */
 test.describe('Bot Lifecycle', () => {
     test('spymaster, clicker, and advisor bots each take their first action', async ({ page }) => {
+        // The waits below add up to ~75s (room 15s, board 10s, a full paced
+        // blue bot turn 30s, suggestion 10s, reveal 10s) plus four bot adds, so
+        // the 30s default test timeout, not any of them, was what expired when a
+        // blue-first game ran long (R79 residual). Budget the test to its waits.
+        test.setTimeout(90000);
         await createRoom(page, 'BotHost');
         await page.locator(sel.boardCard).first().waitFor({ state: 'visible', timeout: 10000 });
 

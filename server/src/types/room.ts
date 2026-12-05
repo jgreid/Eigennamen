@@ -5,7 +5,7 @@
  */
 
 import type { Player } from './player';
-import type { PlayerGameState } from './game';
+import type { PlayerGameState, Role } from './game';
 import type { GameMode } from '../config/gameConfig';
 
 /**
@@ -98,6 +98,12 @@ export interface JoinRoomResult {
      * socket rooms and announce the departure there.
      */
     previousRoom?: { code: string; newHostId: string | null; roomDeleted: boolean };
+    /**
+     * Set when this rejoin found the player's team-bound seat held by another
+     * connected human, so the player was moved off it (R4). `player` already
+     * carries the new role; the handler broadcasts the change.
+     */
+    seatConflict?: { demotedFrom: Role; heldBy: string };
 }
 
 /**
