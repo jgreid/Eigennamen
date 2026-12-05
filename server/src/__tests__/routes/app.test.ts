@@ -305,10 +305,20 @@ describe('Express Application', () => {
             expect(mockStrictLimiter).toHaveBeenCalledTimes(2);
         });
 
+        it('also throttles the same routes under the /api/health mount (R80)', async () => {
+            // routes/index.ts mounts healthRoutes at /api/health too; the old
+            // app-level '/health/metrics' limiter never covered that path.
+            await request(app).get('/api/health/metrics');
+            expect(mockStrictLimiter).toHaveBeenCalledTimes(1);
+            await request(app).get('/api/health/metrics/prometheus');
+            expect(mockStrictLimiter).toHaveBeenCalledTimes(2);
+        });
+
         it('leaves the load-balancer probes unthrottled', async () => {
             await request(app).get('/health');
             await request(app).get('/health/ready');
             await request(app).get('/health/live');
+            await request(app).get('/api/health/ready');
             expect(mockStrictLimiter).not.toHaveBeenCalled();
         });
 

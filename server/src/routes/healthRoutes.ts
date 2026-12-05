@@ -11,6 +11,7 @@ import { withTimeout } from '../utils/timeout';
 import { getActiveTimerCount } from '../services/timerService';
 import { isProduction } from '../config/env';
 import { verifyAdminPassword } from '../utils/adminPassword';
+import { strictLimiter } from '../middleware/rateLimit';
 
 const router: ExpressRouter = express.Router();
 
@@ -191,7 +192,7 @@ const requireMetricsAuth = async (req: Request, res: Response, next: NextFunctio
  * Detailed health metrics - for monitoring dashboards
  * Returns comprehensive system information
  */
-router.get('/metrics', requireMetricsAuth, async (_req: Request, res: Response) => {
+router.get('/metrics', strictLimiter, requireMetricsAuth, async (_req: Request, res: Response) => {
     try {
         const memUsage = process.memoryUsage();
         const pubSubStatus = pubSubHealth.getHealth();
@@ -286,7 +287,7 @@ router.get('/metrics', requireMetricsAuth, async (_req: Request, res: Response) 
  * Prometheus-compatible metrics endpoint
  * Returns metrics in Prometheus text exposition format
  */
-router.get('/metrics/prometheus', requireMetricsAuth, (_req: Request, res: Response) => {
+router.get('/metrics/prometheus', strictLimiter, requireMetricsAuth, (_req: Request, res: Response) => {
     try {
         // Update system metrics before export
         updateSystemMetrics();
