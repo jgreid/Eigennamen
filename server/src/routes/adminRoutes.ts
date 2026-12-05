@@ -119,7 +119,7 @@ router.use(basicAuth);
  */
 router.get('/', (_req: Request, res: Response) => {
     const adminHtmlPath = path.join(__dirname, '../../public/admin.html');
-    res.sendFile(adminHtmlPath, (err: Error | null) => {
+    res.sendFile(adminHtmlPath, (err?: Error | null) => {
         if (err) {
             logger.error('Failed to serve admin.html', { error: err.message });
             res.status(500).json({
