@@ -20,7 +20,7 @@ ledger ids, so never renumber. Severity: H / M / L.
 | Id | Sev | Item | Status |
 | -- | --- | ---- | ------ |
 | R17 | M | Lock budgets shorter than the inner operation (P0-3 invariant) | game paths, player-role handlers and `botService` done (`utils/lockBudgets.ts`, pinned by `lockBudgets.test.ts`); R17c: audit the remaining `withLock` sites (disconnect, reconnection, player cleanup, timer, `player/queries.ts` role reset) the same way |
-| R18 | M | WATCH/MULTI transactions share one Redis connection, so isolation is not guaranteed; move the five WATCH paths into Lua | open |
+| R18 | M | WATCH/MULTI transactions share one Redis connection, so isolation is not guaranteed; move the five WATCH paths into Lua | done for the game transactions (forfeit/abandon/pause/resume/finalize): `executeGameTransaction` commits via `compareAndSetGame.lua` (`luaScripts.test.ts` isolation test). Remaining: `updatePlayer`'s WATCH fallback, used only when its Lua call fails |
 | R14 | L | `playerSchema.team` nullable but not optional; Upstash null-drop can make `getPlayer` fail | done (absent team reads as null; `playerService.test.ts`) |
 | R4 | L | Two humans can end up holding one team's spymaster seat after a reconnect | open |
 | R8 | M | Room `status` never leaves `'playing'`; REST and admin show idle rooms as playing | done: derived from the game key (`services/room/status.ts`; `routes.test.ts`, `adminRoutes.test.ts`). The stored field and the unused `ATOMIC_SET_ROOM_STATUS_SCRIPT` remain (R32) |

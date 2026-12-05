@@ -35,6 +35,9 @@ export const ATOMIC_JOIN_SCRIPT: string = loadLua('atomicJoin.lua');
 /** Atomic TTL refresh of all room-related keys */
 export const ATOMIC_REFRESH_TTL_SCRIPT: string = loadLua('atomicRefreshTtl.lua');
 
+/** Optimistic compare-and-set of a game key (R18). Returns: 1=written, 0=changed (retry), -1=gone */
+export const COMPARE_AND_SET_GAME_SCRIPT: string = loadLua('compareAndSetGame.lua');
+
 /** Atomic room status update (prevents TOCTOU race) */
 export const ATOMIC_SET_ROOM_STATUS_SCRIPT: string = loadLua('atomicSetRoomStatus.lua');
 

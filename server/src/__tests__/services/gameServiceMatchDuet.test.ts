@@ -32,8 +32,29 @@ const mockRedis = {
     ttl: jest.fn().mockResolvedValue(86400),
 };
 
+// executeGameTransaction commits through compareAndSetGame.lua (R18). Emulate
+// that script on top of the MULTI mocks these suites already drive: the write
+// lands in mockMulti.set with the key's TTL (or the fallback), and an exec()
+// that resolves null stands for "the game changed since it was read" (0).
+const mockCasEval = async (opts: { keys: string[]; arguments: string[] }): Promise<number> => {
+    const [key] = opts.keys;
+    const [, json, fallbackTtl] = opts.arguments;
+    const ttl = await mockRedis.ttl(key);
+    mockMulti.set(key, json, { EX: ttl > 0 ? ttl : Number(fallbackTtl) });
+    return (await mockMulti.exec()) === null ? 0 : 1;
+};
+const mockRedisFacade = new Proxy(mockRedis, {
+    get(target, prop) {
+        if (prop !== 'eval') return target[prop as keyof typeof target];
+        return (script: string, opts: { keys: string[]; arguments: string[] }) =>
+            script === require('../../scripts').COMPARE_AND_SET_GAME_SCRIPT
+                ? mockCasEval(opts)
+                : target.eval(script, opts);
+    },
+});
+
 jest.mock('../../config/redis', () => ({
-    getRedis: () => mockRedis,
+    getRedis: () => mockRedisFacade,
 }));
 
 // Mock logger
