@@ -103,6 +103,7 @@ jest.mock('../../services/playerService', () => ({
         delete mockPlayerStorage[sessionId];
     }),
     handleDisconnect: jest.fn().mockResolvedValue(undefined),
+    resolveReconnectSeatConflict: jest.fn().mockResolvedValue(null),
     // FIX: Add atomicHostTransfer for H4 fix
     atomicHostTransfer: jest.fn().mockResolvedValue({ success: true }),
     // Sprint D1: buildPlayerData used for atomic join+create
@@ -275,6 +276,43 @@ describe('Room Service', () => {
             const result = await roomService.joinRoom('game-room', 'player-1', 'Player1');
 
             expect(result.isReconnecting).toBe(true);
+        });
+
+        test('rejoin moves the player off a seat a connected human took meanwhile (R4)', async () => {
+            const playerService = require('../../services/playerService');
+            const gameService = require('../../services/gameService');
+            mockPlayerStorage['player-1'] = {
+                sessionId: 'player-1',
+                roomCode: 'game-room',
+                nickname: 'Player1',
+                team: 'red',
+                role: 'spymaster',
+                connected: false,
+            };
+            const liveGame = { gameOver: false };
+            gameService.getGame.mockResolvedValueOnce(liveGame);
+            playerService.resolveReconnectSeatConflict.mockImplementationOnce(async (sessionId: string) => {
+                mockPlayerStorage[sessionId] = { ...mockPlayerStorage[sessionId], role: 'observer' };
+                return { player: mockPlayerStorage[sessionId], demotedFrom: 'spymaster', heldBy: 'Bea' };
+            });
+
+            const result = await roomService.joinRoom('game-room', 'player-1', 'Player1');
+
+            expect(playerService.resolveReconnectSeatConflict).toHaveBeenCalledWith('player-1', true);
+            expect(result.player.role).toBe('observer');
+            expect(result.seatConflict).toEqual({ demotedFrom: 'spymaster', heldBy: 'Bea' });
+            // The game view is computed for the demoted player, not the stale seat.
+            expect(gameService.getGameStateForPlayer).toHaveBeenCalledWith(
+                liveGame,
+                expect.objectContaining({ role: 'observer' })
+            );
+        });
+
+        test('fresh joins never run the seat-conflict check', async () => {
+            const playerService = require('../../services/playerService');
+            const result = await roomService.joinRoom('game-room', 'player-1', 'Player1');
+            expect(result.seatConflict).toBeUndefined();
+            expect(playerService.resolveReconnectSeatConflict).not.toHaveBeenCalled();
         });
 
         test('normalizes room ID for lookup', async () => {

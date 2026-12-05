@@ -1,5 +1,5 @@
 import type { Server } from 'socket.io';
-import type { Room, Player, GameState, PlayerGameState } from '../../../types';
+import type { Room, Player, GameState, PlayerGameState, JoinRoomResult } from '../../../types';
 import type { GameSocket, RoomContext } from '../types';
 import type { RoomStats } from '../../../services/playerService';
 
@@ -17,6 +17,7 @@ import {
     sendSpymasterViewIfNeeded,
     trackFailedJoinAttempt,
     computeFallbackStats,
+    announceReconnectSeatConflict,
 } from '../roomHandlerUtils';
 
 interface RoomCreateInput {
@@ -119,6 +120,7 @@ export default function roomMembershipHandlers(io: Server, socket: GameSocket): 
                 player: Player;
                 isReconnecting: boolean;
                 previousRoom?: { code: string; newHostId: string | null; roomDeleted: boolean };
+                seatConflict?: JoinRoomResult['seatConflict'];
             };
             try {
                 joinResult = (await withTimeout(
@@ -132,6 +134,7 @@ export default function roomMembershipHandlers(io: Server, socket: GameSocket): 
                     player: Player;
                     isReconnecting: boolean;
                     previousRoom?: { code: string; newHostId: string | null; roomDeleted: boolean };
+                    seatConflict?: JoinRoomResult['seatConflict'];
                 };
             } catch (error) {
                 // Track failed attempt for rate limiting (prevents room enumeration).
@@ -147,7 +150,7 @@ export default function roomMembershipHandlers(io: Server, socket: GameSocket): 
                 throw error;
             }
 
-            const { room, players, game, player, isReconnecting, previousRoom } = joinResult;
+            const { room, players, game, player, isReconnecting, previousRoom, seatConflict } = joinResult;
 
             // The session was pulled out of another room by joinRoom (R5): drop
             // its socket-room memberships there so it stops receiving that
@@ -224,6 +227,9 @@ export default function roomMembershipHandlers(io: Server, socket: GameSocket): 
                     nickname: player.nickname,
                     team: player.team,
                 });
+                if (seatConflict) {
+                    announceReconnectSeatConflict(io, room.code, player, seatConflict);
+                }
             } else {
                 socket
                     .to(`room:${room.code}`)

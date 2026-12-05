@@ -97,6 +97,18 @@ export function registerRoomHandlers(): void {
             // A reconnecting human evicted a bot that was standing in on their
             // seat (docs/HARDENING_PLAN.md P1-7) — surface why the bot vanished.
             showToast(t('multiplayer.botSeatReclaimed', { team: data.team ?? '' }), 'info');
+        } else if (data.code === 'SEAT_TAKEN_ON_RECONNECT') {
+            // A returning player's seat was taken by another connected human
+            // while they were away, so the server moved them off it (R4).
+            showToast(
+                t('multiplayer.seatTakenOnReconnect', {
+                    name: data.nickname ?? '',
+                    holder: data.heldBy ?? '',
+                    team: data.team ?? '',
+                    role: data.role ? t(`roles.${data.role}`) : '',
+                }),
+                'warning'
+            );
         } else if (data.code === 'SERVER_SHUTDOWN') {
             // The server is restarting (e.g. a deploy). In memory mode the game
             // cannot be resumed, so tell the player why it's about to vanish.

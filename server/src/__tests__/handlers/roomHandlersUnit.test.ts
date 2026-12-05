@@ -822,6 +822,59 @@ describe('Room Handlers', () => {
             );
         });
 
+        test('moves the returning player off a seat a connected human now holds and tells the room (R4)', async () => {
+            const returning = { sessionId: 'session-1', nickname: 'Player1', team: 'red', role: 'spymaster' };
+            playerService.getPlayer.mockResolvedValue(returning);
+            playerService.getTeamMembers.mockResolvedValue([]);
+            playerService.resolveReconnectSeatConflict.mockResolvedValue({
+                player: { ...returning, role: 'observer' },
+                demotedFrom: 'spymaster',
+                heldBy: 'Bea',
+            });
+
+            await eventHandlers['room:reconnect']({
+                code: 'test-room',
+                reconnectionToken: validToken,
+            });
+
+            expect(playerService.resolveReconnectSeatConflict).toHaveBeenCalledWith('session-1', expect.any(Boolean));
+            // The reconnecting client is told its NEW role…
+            expect(playerService.toSelfPlayer).toHaveBeenCalledWith(expect.objectContaining({ role: 'observer' }));
+            // …and the room gets the role change plus a warning naming the holder.
+            expect(mockIo.to().emit).toHaveBeenCalledWith('player:updated', {
+                playerId: expect.stringMatching(/^[0-9a-f]{16}$/),
+                changes: { role: 'observer' },
+            });
+            expect(mockIo.to().emit).toHaveBeenCalledWith(
+                'room:warning',
+                expect.objectContaining({
+                    code: 'SEAT_TAKEN_ON_RECONNECT',
+                    team: 'red',
+                    role: 'spymaster',
+                    heldBy: 'Bea',
+                    nickname: 'Player1',
+                })
+            );
+        });
+
+        test('a failing seat-conflict check does not fail the reconnect', async () => {
+            playerService.getPlayer.mockResolvedValue({
+                sessionId: 'session-1',
+                nickname: 'Player1',
+                team: 'red',
+                role: 'spymaster',
+            });
+            playerService.getTeamMembers.mockResolvedValue([]);
+            playerService.resolveReconnectSeatConflict.mockRejectedValue(new Error('redis down'));
+
+            await eventHandlers['room:reconnect']({
+                code: 'test-room',
+                reconnectionToken: validToken,
+            });
+
+            expect(mockSocket.emit).toHaveBeenCalledWith('room:reconnected', expect.any(Object));
+        });
+
         test('does not touch a disconnected bot record, or a bot on a different role', async () => {
             playerService.getPlayer.mockResolvedValue({
                 sessionId: 'session-1',

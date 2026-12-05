@@ -9,7 +9,7 @@ import { parseJSON } from '../../utils/parseJSON';
 import { sanitizeHtml } from '../../utils/sanitize';
 import { SAFE_TEAM_SWITCH_SCRIPT, SET_ROLE_SCRIPT } from '../../scripts';
 import { luaResultSchema } from './schemas';
-import { getPlayer, updatePlayer } from '../playerService';
+import { getPlayer, updatePlayer, getTeamMembers } from '../playerService';
 
 /**
  * Set player's team (atomic operation with optional empty-team check)
@@ -149,6 +149,52 @@ export async function setRole(sessionId: string, role: Role): Promise<Player> {
         logger.error('Failed to parse player data after role change', { sessionId, error: (e as Error).message });
         throw new ServerError('Failed to update player role');
     }
+}
+
+/** Outcome of {@link resolveReconnectSeatConflict} when the returning player was moved. */
+export interface ReconnectSeatConflict {
+    /** The returning player after the demotion. */
+    player: Player;
+    /** The seat they held before disconnecting. */
+    demotedFrom: Role;
+    /** Nickname of the connected human who holds that seat now. */
+    heldBy: string;
+}
+
+/**
+ * R4: a reconnecting human whose team-bound seat was taken by another
+ * connected human while they were away is moved off it, so the team never has
+ * two holders of one seat. `setRole.lua` deliberately lets a disconnected
+ * holder's seat be taken (Bug #5: a dropped spymaster must not strand the
+ * team for the 10-minute grace window), so without this both humans end up
+ * with the key once the first one returns. A stand-in BOT is handled
+ * separately: the returning human evicts it (`evictStandInBotIfAny`, P1-7).
+ *
+ * The returning player becomes an observer when they were the spymaster of a
+ * live game — they have seen the key, and every other role change is locked
+ * for them (P0-1), so this keeps the unmasked view without letting them act —
+ * and a spectator otherwise. Returns null when there is no conflict.
+ */
+export async function resolveReconnectSeatConflict(
+    sessionId: string,
+    gameLive: boolean
+): Promise<ReconnectSeatConflict | null> {
+    const player = await getPlayer(sessionId);
+    if (!player || player.isBot || !player.roomCode || !player.team) return null;
+    const seat = player.role;
+    if (seat !== 'spymaster' && seat !== 'clicker' && seat !== 'advisor') return null;
+
+    const members = await getTeamMembers(player.roomCode, player.team);
+    const holder = members.find((m) => m.sessionId !== sessionId && !m.isBot && m.connected && m.role === seat);
+    if (!holder) return null;
+
+    const newRole: Role = seat === 'spymaster' && gameLive ? 'observer' : 'spectator';
+    const updated = await setRole(sessionId, newRole);
+    logger.info(
+        `Reconnect seat conflict in ${player.roomCode}: ${sessionId.substring(0, 8)} moved ${seat} -> ${newRole} ` +
+            `(${player.team} ${seat} now held by ${holder.sessionId.substring(0, 8)})`
+    );
+    return { player: updated, demotedFrom: seat, heldBy: holder.nickname };
 }
 
 /**

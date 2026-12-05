@@ -1,4 +1,5 @@
-import type { Player, GameState } from '../../types';
+import type { Server } from 'socket.io';
+import type { Player, GameState, Role } from '../../types';
 import type { GameSocket } from './types';
 import type { RoomStats, TeamStats } from '../../services/playerService';
 import type { TimerStatus } from '../../services/timerService';
@@ -9,6 +10,8 @@ import { getSocketFunctions } from '../socketFunctionProvider';
 import { getSocketRateLimiter } from '../rateLimitHandler';
 import { isPlayerSpectator } from '../playerContext';
 import { RateLimitError } from '../../errors/GameError';
+import { safeEmitToRoom } from '../safeEmit';
+import { derivePlayerId } from '../../services/player/publicId';
 
 export async function sendTimerStatus(socket: GameSocket, roomCode: string, context: string): Promise<void> {
     try {
@@ -121,4 +124,28 @@ export function computeFallbackStats(players: Player[]): RoomStats {
         spectatorCount: players.filter((p) => isPlayerSpectator(p)).length,
         teams: { red: teamStats('red'), blue: teamStats('blue') },
     };
+}
+
+/**
+ * Tell the room that a rejoining player was moved off a seat another connected
+ * human now holds (R4): everyone gets the role change and a warning toast.
+ */
+export function announceReconnectSeatConflict(
+    io: Server,
+    roomCode: string,
+    player: Player,
+    conflict: { demotedFrom: Role; heldBy: string }
+): void {
+    safeEmitToRoom(io, roomCode, SOCKET_EVENTS.PLAYER_UPDATED, {
+        playerId: derivePlayerId(player.sessionId),
+        changes: { role: player.role },
+    });
+    safeEmitToRoom(io, roomCode, SOCKET_EVENTS.ROOM_WARNING, {
+        code: 'SEAT_TAKEN_ON_RECONNECT',
+        message: `${player.nickname} reconnected, but ${conflict.heldBy} now holds their ${conflict.demotedFrom} seat`,
+        team: player.team,
+        nickname: player.nickname,
+        role: conflict.demotedFrom,
+        heldBy: conflict.heldBy,
+    });
 }

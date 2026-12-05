@@ -137,11 +137,31 @@ export async function joinRoom(roomId: string, sessionId: string, nickname: stri
 
     // Get current game if any (non-critical — don't fail join on corrupted game data)
     let gameState: PlayerGameState | null = null;
+    let game: Awaited<ReturnType<typeof gameService.getGame>> = null;
     try {
-        const game = await gameService.getGame(normalizedRoomId);
-        gameState = game ? gameService.getGameStateForPlayer(game, player) : null;
+        game = await gameService.getGame(normalizedRoomId);
     } catch {
         logger.warn('Failed to load game state during join, proceeding without it', { roomId: normalizedRoomId });
+    }
+
+    // R4: a returning human whose seat another connected human took while they
+    // were away is moved off it, before their game view is computed (an ex-
+    // spymaster demoted to spectator must get the masked board). Best-effort.
+    let seatConflict: JoinRoomResult['seatConflict'];
+    if (isReconnecting && player) {
+        try {
+            const conflict = await playerService.resolveReconnectSeatConflict(sessionId, !!game && !game.gameOver);
+            if (conflict) {
+                player = conflict.player;
+                seatConflict = { demotedFrom: conflict.demotedFrom, heldBy: conflict.heldBy };
+            }
+        } catch (seatErr) {
+            logger.warn(`Seat-conflict check during rejoin failed: ${(seatErr as Error).message}`);
+        }
+    }
+
+    if (game && player) {
+        gameState = gameService.getGameStateForPlayer(game, player);
     }
 
     // Refresh all room-related TTLs (non-critical — don't fail join if TTL refresh fails)
@@ -182,6 +202,7 @@ export async function joinRoom(roomId: string, sessionId: string, nickname: stri
         player,
         isReconnecting,
         ...(previousRoom ? { previousRoom } : {}),
+        ...(seatConflict ? { seatConflict } : {}),
     };
 }
 

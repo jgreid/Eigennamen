@@ -202,6 +202,7 @@
     "newHost": "{{name}} ist jetzt der Gastgeber",
     "botStalled": "Ein Bot im {{team}}-Team blieb hängen, sein Zug wurde automatisch beendet",
     "botSeatReclaimed": "Willkommen zurück! Ein Bot, der deinen Platz im {{team}}-Team vertreten hat, wurde entfernt",
+    "seatTakenOnReconnect": "{{name}} ist zurück, aber {{holder}} hat jetzt den Platz {{role}} im {{team}}-Team. {{name}} wurde davon abgezogen",
     "serverShutdown": "Der Server wird für ein Update neu gestartet. Dieses Spiel kann nicht fortgesetzt werden – du kehrst zum Startbildschirm zurück.",
     "playerDisconnected": "{{name}} hat die Verbindung verloren",
     "playerReconnected": "{{name}} ist wieder verbunden",

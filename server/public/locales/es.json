@@ -202,6 +202,7 @@
     "newHost": "{{name}} es ahora el anfitrión",
     "botStalled": "Un bot del equipo {{team}} se quedó bloqueado, así que su turno terminó automáticamente",
     "botSeatReclaimed": "¡Bienvenido de nuevo! Se eliminó un bot que cubría tu puesto en el equipo {{team}}",
+    "seatTakenOnReconnect": "{{name}} ha vuelto, pero {{holder}} ocupa ahora el puesto de {{role}} del equipo {{team}}. {{name}} ha dejado ese puesto",
     "serverShutdown": "El servidor se está reiniciando para una actualización. Esta partida no puede reanudarse; volverás a la pantalla de inicio.",
     "playerDisconnected": "{{name}} se ha desconectado",
     "playerReconnected": "{{name}} se ha reconectado",
