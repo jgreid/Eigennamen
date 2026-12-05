@@ -25,7 +25,7 @@ ledger ids, so never renumber. Severity: H / M / L.
 | R4 | L | Two humans can end up holding one team's spymaster seat after a reconnect | open |
 | R8 | M | Room `status` never leaves `'playing'`; REST and admin show idle rooms as playing | done: derived from the game key (`services/room/status.ts`; `routes.test.ts`, `adminRoutes.test.ts`). The stored field and the unused `ATOMIC_SET_ROOM_STATUS_SCRIPT` remain (R32) |
 | R13 | L | Offline queue can replay `game:endTurn` into a later turn after reconnect | done: `game:endTurn` is no longer queued offline (`socket-client-connection.test.ts`) |
-| R10 | L | Stale match scoreboard after leaving a match room | open |
+| R10 | L | Stale match scoreboard after leaving a match room | done: scoreboard shows only in multiplayer and is refreshed on leave (`scoringExtended.test.ts`, `multiplayerSync.test.ts`); `state.gameMode` still defaults to `'match'` in standalone |
 | R3 | L | Static `public/admin.html` served unauthenticated (UI shell only; API is guarded) | open |
 | R21 | L | `tonumber(ARGV[])` without fallbacks in 14 Lua scripts | open |
 | R20 | L | Unbounded `phraseVecCache` in `semantics/vectorBackend.ts` | done: FIFO-bounded at 4096 via `utils/boundedMap.ts` (`boundedMap.test.ts`) |

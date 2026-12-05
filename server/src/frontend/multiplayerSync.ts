@@ -217,6 +217,9 @@ export function leaveMultiplayerMode(): void {
     // Reset stale game state to prevent old boards from persisting across rooms
     resetGameState();
     state.boardInitialized = false;
+    // Standalone never refreshes the match scoreboard, so hide it now or the
+    // last room's scores linger on the standalone board (R10).
+    updateMatchScoreboard();
 
     // Clear replay state to prevent stale data leaking across rooms
     state.currentReplayData = null;
