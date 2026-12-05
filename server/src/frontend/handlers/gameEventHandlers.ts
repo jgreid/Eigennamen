@@ -16,6 +16,7 @@ import { updateDuetUI, updateDuetInfoBar, updateForfeitButton, renderPauseState 
 import { syncGameStateFromServer } from '../multiplayerSync.js';
 import { logClue, clearGameLog } from '../gameLog.js';
 import { updateRecapButton } from '../recap.js';
+import { updateChatForRole } from '../chat.js';
 import type {
     GameStartedData,
     CardRevealedData,
@@ -277,6 +278,8 @@ export function registerGameHandlers(): void {
         // forfeit, assassin reveal, timer/duet-token expiry). Recompute so the
         // form hides instead of staying interactable after game over.
         updateClueUI();
+        // Observers get room/team chat back once the game is over (R83).
+        updateChatForRole();
     });
 
     // Host paused the game — show the board overlay and freeze interaction.

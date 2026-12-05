@@ -261,6 +261,7 @@ export const SAFE_ERROR_CODES: readonly SafeErrorCode[] = [
     // explanation; without them here the client saw a generic "unexpected
     // error" for an observer trying to join mid-game or a reserved nickname (R9).
     'OBSERVER_CANNOT_JOIN_MIDGAME',
+    'OBSERVER_CHAT_LOCKED',
     'RESERVED_NAME',
     'SESSION_NOT_FOUND',
     'SESSION_VALIDATION_RATE_LIMITED',

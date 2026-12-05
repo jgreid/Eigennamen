@@ -44,6 +44,8 @@ export function getErrorMessage(error: ServerErrorData): string {
         SERVER_ERROR: 'Server error \u2014 please try again in a moment',
         OBSERVER_CANNOT_JOIN_MIDGAME:
             'Observers can\u2019t join a team while a game is in progress \u2014 wait for it to end',
+        OBSERVER_CHAT_LOCKED:
+            'Observers can see the whole key, so room and team chat are paused for you until the game ends \u2014 spectator chat still works',
         RESERVED_NAME: 'That nickname is reserved \u2014 please choose another',
         SESSION_NOT_FOUND: 'Session not found \u2014 please refresh the page and rejoin',
         SESSION_VALIDATION_RATE_LIMITED: 'Too many connection attempts \u2014 wait a moment and try again',

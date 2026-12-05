@@ -436,6 +436,8 @@ export function syncGameStateFromServer(serverGame: ServerGameData): void {
         updateRecapButton();
         updateDuetUI(serverGame);
         updateMatchScoreboard();
+        // An observer's chat channel depends on whether the game is live (R83).
+        updateChatForRole();
     } catch (err) {
         logger.error('UI update failed after game state sync:', err);
     }

@@ -3,6 +3,8 @@ import { t } from './i18n.js';
 import { isClientConnected } from './clientAccessor.js';
 import { sendSpectatorChat } from './multiplayerUI.js';
 import { UI } from './constants.js';
+import { gameInProgress } from './store/selectors.js';
+import { state } from './state.js';
 
 let unreadCount = 0;
 let chatOpen = false;
@@ -60,8 +62,18 @@ function toggleChat(): void {
 }
 
 /**
+ * Spectators always talk on the spectator channel; so do observers while a game
+ * is live, because they can see the whole key (R83 — the server rejects their
+ * room/team chat with OBSERVER_CHAT_LOCKED).
+ */
+export function usesSpectatorChannel(): boolean {
+    if (EigennamenClient.player?.role === 'spectator') return true;
+    return state.isObserver && gameInProgress();
+}
+
+/**
  * Send a chat message from the input field.
- * Spectators are routed through the spectator-only chat channel.
+ * Spectators (and observers mid-game) are routed through the spectator channel.
  */
 function sendChatMessage(): void {
     const input = document.getElementById('chat-input') as HTMLInputElement | null;
@@ -71,8 +83,7 @@ function sendChatMessage(): void {
     if (!text) return;
     if (!isClientConnected()) return;
 
-    const player = EigennamenClient.player;
-    if (player?.role === 'spectator') {
+    if (usesSpectatorChannel()) {
         sendSpectatorChat(text);
     } else {
         const teamOnly = (document.getElementById('chat-team-only') as HTMLInputElement | null)?.checked ?? false;
@@ -178,8 +189,7 @@ function updateUnreadBadge(): void {
  * Hides the team-only checkbox and updates the placeholder for spectators.
  */
 export function updateChatForRole(): void {
-    const player = EigennamenClient.player;
-    const isSpectator = player?.role === 'spectator';
+    const isSpectator = usesSpectatorChannel();
 
     const teamOnlyLabel = document.querySelector('.chat-team-only') as HTMLElement | null;
     if (teamOnlyLabel) {
