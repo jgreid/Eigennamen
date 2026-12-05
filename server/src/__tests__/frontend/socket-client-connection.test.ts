@@ -103,10 +103,12 @@ describe('queueOrEmit', () => {
         expect(host._offlineQueue).toHaveLength(1);
     });
 
-    test('queues game:endTurn when disconnected', () => {
+    // R13: a queued endTurn carries no turn guard, so replaying it after a
+    // reconnect (up to 2 min later) could end a turn that started since.
+    test('does not queue game:endTurn when disconnected', () => {
         const host = createMockHost({ connected: false });
         queueOrEmit(host, 'game:endTurn', {});
-        expect(host._offlineQueue).toHaveLength(1);
+        expect(host._offlineQueue).toHaveLength(0);
     });
 });
 
