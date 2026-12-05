@@ -115,6 +115,7 @@ async function startEmbeddedRedis(): Promise<string> {
         });
 
         embeddedRedisProcess = proc;
+        registerEmbeddedRedisExitHook();
 
         let started = false;
         const startedAt = Date.now();
@@ -178,12 +179,43 @@ async function startEmbeddedRedis(): Promise<string> {
     });
 }
 
+/**
+ * Synchronous last-resort kill for the embedded redis-server (IMPROVEMENT_PLAN B8).
+ * The graceful path stops the child in disconnectRedis(), but the startup-failure
+ * catch, the forced-shutdown timer and the reconnect-exhaustion exit all call
+ * process.exit() without reaching it, which left a 256 MB redis-server holding a
+ * port after every crash-restart cycle. 'exit' listeners run for every
+ * process.exit(), and must be synchronous, so this only sends SIGKILL.
+ */
+export function killEmbeddedRedisSync(): void {
+    const proc = embeddedRedisProcess;
+    if (!proc || proc.exitCode !== null || proc.killed) return;
+    try {
+        proc.kill('SIGKILL');
+    } catch {
+        // Already gone; nothing else to do while the process is exiting.
+    }
+}
+
+let exitHookRegistered = false;
+function registerEmbeddedRedisExitHook(): void {
+    if (exitHookRegistered) return;
+    exitHookRegistered = true;
+    process.on('exit', killEmbeddedRedisSync);
+}
+
 async function stopEmbeddedRedis(): Promise<void> {
     if (!embeddedRedisProcess) return;
 
     return new Promise<void>((resolve) => {
         const proc = embeddedRedisProcess;
         if (!proc) {
+            resolve();
+            return;
+        }
+        if (proc.exitCode !== null || proc.signalCode !== null) {
+            // Already exited (e.g. killed by the exit hook): nothing to wait for.
+            embeddedRedisProcess = null;
             resolve();
             return;
         }
