@@ -23,8 +23,8 @@ function loadLocale(lang: string): Record<string, unknown> {
 
 function resolvesToString(locale: Record<string, unknown>, dottedKey: string): boolean {
     const value = dottedKey.split('.').reduce<unknown>((acc, part) => {
-        if (acc && typeof acc === 'object' && part in (acc as Record<string, unknown>)) {
-            return (acc as Record<string, unknown>)[part];
+        if (acc && typeof acc === 'object' && part in (acc as unknown as Record<string, unknown>)) {
+            return (acc as unknown as Record<string, unknown>)[part];
         }
         return undefined;
     }, locale);
@@ -125,7 +125,10 @@ describe('locale key regressions (P1-11)', () => {
                 for (const lang of LOCALES) {
                     const value = key
                         .split('.')
-                        .reduce<unknown>((acc, part) => (acc as Record<string, unknown>)?.[part], localeData[lang]);
+                        .reduce<unknown>(
+                            (acc, part) => (acc as unknown as Record<string, unknown>)?.[part],
+                            localeData[lang]
+                        );
                     expect(typeof value).toBe('string');
                     expect((value as string).length).toBeGreaterThan(0);
                 }

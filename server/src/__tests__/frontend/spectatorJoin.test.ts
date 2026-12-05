@@ -16,7 +16,7 @@ const mockClient = {
     respondToJoinRequest: jest.fn(),
     requestResync: jest.fn(() => Promise.resolve()),
 };
-(globalThis as Record<string, unknown>).EigennamenClient = mockClient;
+(globalThis as unknown as Record<string, unknown>).EigennamenClient = mockClient;
 
 jest.mock('../../frontend/ui', () => ({
     showToast: jest.fn(),
@@ -38,7 +38,7 @@ jest.mock('../../frontend/state', () => ({
 }));
 
 jest.mock('../../frontend/clientAccessor', () => ({
-    getClient: () => (globalThis as Record<string, unknown>).EigennamenClient,
+    getClient: () => (globalThis as unknown as Record<string, unknown>).EigennamenClient,
     isClientConnected: () => true,
 }));
 

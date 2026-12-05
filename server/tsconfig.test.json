@@ -9,9 +9,9 @@
   // Run with `npm run typecheck:test`. CI runs it as a blocking step (N27,
   // cleared 2026-12-05 from ~3,470 errors to 0).
   //
-  // Frontend tests (src/__tests__/frontend/**) additionally need the DOM lib and
-  // bundler resolution and so are NOT covered here — they belong under a
-  // frontend-test config extending tsconfig.frontend.json; also a follow-up.
+  // Frontend tests (src/__tests__/frontend/**) need the DOM lib and bundler
+  // resolution, so tsconfig.frontend-test.json covers them (N27b); the npm
+  // script runs both.
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": true,

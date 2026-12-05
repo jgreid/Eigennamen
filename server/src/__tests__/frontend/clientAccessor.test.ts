@@ -53,26 +53,26 @@ function createMockClient(connected: boolean = false): MockClientAPI {
 
 describe('clientAccessor', () => {
     // Save and restore any pre-existing global
-    const originalClient = (globalThis as Record<string, unknown>).EigennamenClient;
+    const originalClient = (globalThis as unknown as Record<string, unknown>).EigennamenClient;
 
     afterEach(() => {
         // Clean up: restore original state
         if (originalClient !== undefined) {
-            (globalThis as Record<string, unknown>).EigennamenClient = originalClient;
+            (globalThis as unknown as Record<string, unknown>).EigennamenClient = originalClient;
         } else {
-            delete (globalThis as Record<string, unknown>).EigennamenClient;
+            delete (globalThis as unknown as Record<string, unknown>).EigennamenClient;
         }
     });
 
     describe('getClient', () => {
         it('returns null when EigennamenClient is not defined', () => {
-            delete (globalThis as Record<string, unknown>).EigennamenClient;
+            delete (globalThis as unknown as Record<string, unknown>).EigennamenClient;
             expect(getClient()).toBeNull();
         });
 
         it('returns the client when it exists', () => {
             const mockClient = createMockClient();
-            (globalThis as Record<string, unknown>).EigennamenClient = mockClient;
+            (globalThis as unknown as Record<string, unknown>).EigennamenClient = mockClient;
             const result = getClient();
             expect(result).toBe(mockClient);
         });
@@ -80,20 +80,20 @@ describe('clientAccessor', () => {
 
     describe('isClientConnected', () => {
         it('returns false when client is null (not defined)', () => {
-            delete (globalThis as Record<string, unknown>).EigennamenClient;
+            delete (globalThis as unknown as Record<string, unknown>).EigennamenClient;
             expect(isClientConnected()).toBe(false);
         });
 
         it('returns false when client exists but isConnected() returns false', () => {
             const mockClient = createMockClient(false);
-            (globalThis as Record<string, unknown>).EigennamenClient = mockClient;
+            (globalThis as unknown as Record<string, unknown>).EigennamenClient = mockClient;
             expect(isClientConnected()).toBe(false);
             expect(mockClient.isConnected).toHaveBeenCalled();
         });
 
         it('returns true when client exists and isConnected() returns true', () => {
             const mockClient = createMockClient(true);
-            (globalThis as Record<string, unknown>).EigennamenClient = mockClient;
+            (globalThis as unknown as Record<string, unknown>).EigennamenClient = mockClient;
             expect(isClientConnected()).toBe(true);
             expect(mockClient.isConnected).toHaveBeenCalled();
         });

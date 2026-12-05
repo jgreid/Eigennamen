@@ -13,7 +13,7 @@
 const mockSendMessage = jest.fn();
 const mockSendSpectatorChat = jest.fn();
 
-(globalThis as Record<string, unknown>).EigennamenClient = {
+(globalThis as unknown as Record<string, unknown>).EigennamenClient = {
     player: { sessionId: 's1', nickname: 'Me', role: 'clicker', team: 'red' },
     sendMessage: mockSendMessage,
 };
@@ -22,7 +22,7 @@ jest.mock('../../frontend/i18n', () => ({
     t: (key: string) => key,
 }));
 
-const mockIsClientConnected = jest.fn(() => true);
+const mockIsClientConnected = jest.fn((..._args: unknown[]) => true);
 jest.mock('../../frontend/clientAccessor', () => ({
     getClient: () => null,
     isClientConnected: (...args: unknown[]) => mockIsClientConnected(...args),
@@ -32,7 +32,25 @@ jest.mock('../../frontend/multiplayerUI', () => ({
     sendSpectatorChat: (...args: unknown[]) => mockSendSpectatorChat(...args),
 }));
 
-import { initChat, handleChatMessage, updateChatForRole, hideChatPanel } from '../../frontend/chat';
+import {
+    initChat,
+    handleChatMessage as handleChatMessageImpl,
+    updateChatForRole,
+    hideChatPanel,
+} from '../../frontend/chat';
+import type { ChatMessageData } from '../../frontend/multiplayerTypes';
+
+// Chat fixtures omit the fields handleChatMessage ignores (timestamp, sender playerId).
+type ChatFixture = Omit<ChatMessageData, 'timestamp' | 'from'> & {
+    timestamp?: number;
+    from: Omit<ChatMessageData['from'], 'playerId'> & { playerId?: string };
+};
+const handleChatMessage = (m: ChatFixture): void =>
+    handleChatMessageImpl({
+        timestamp: 0,
+        ...m,
+        from: m.from && { playerId: 'pid-test', ...m.from },
+    } as ChatMessageData);
 
 function setupChatDOM() {
     document.body.innerHTML = `
@@ -59,7 +77,7 @@ beforeEach(() => {
     hideChatPanel();
     setupChatDOM();
 
-    (globalThis as Record<string, unknown>).EigennamenClient = {
+    (globalThis as unknown as Record<string, unknown>).EigennamenClient = {
         player: { sessionId: 's1', nickname: 'Me', role: 'clicker', team: 'red' },
         sendMessage: mockSendMessage,
     };
@@ -67,7 +85,7 @@ beforeEach(() => {
 
 describe('updateChatForRole', () => {
     test('hides team-only checkbox for spectators', () => {
-        (globalThis as Record<string, unknown>).EigennamenClient = {
+        (globalThis as unknown as Record<string, unknown>).EigennamenClient = {
             player: { sessionId: 's1', role: 'spectator', team: null },
         };
         updateChatForRole();
@@ -76,7 +94,7 @@ describe('updateChatForRole', () => {
     });
 
     test('shows team-only checkbox for team members', () => {
-        (globalThis as Record<string, unknown>).EigennamenClient = {
+        (globalThis as unknown as Record<string, unknown>).EigennamenClient = {
             player: { sessionId: 's1', role: 'clicker', team: 'red' },
         };
         updateChatForRole();
@@ -85,7 +103,7 @@ describe('updateChatForRole', () => {
     });
 
     test('sets spectator placeholder for spectators', () => {
-        (globalThis as Record<string, unknown>).EigennamenClient = {
+        (globalThis as unknown as Record<string, unknown>).EigennamenClient = {
             player: { sessionId: 's1', role: 'spectator', team: null },
         };
         updateChatForRole();
@@ -94,7 +112,7 @@ describe('updateChatForRole', () => {
     });
 
     test('sets regular placeholder for team members', () => {
-        (globalThis as Record<string, unknown>).EigennamenClient = {
+        (globalThis as unknown as Record<string, unknown>).EigennamenClient = {
             player: { sessionId: 's1', role: 'clicker', team: 'red' },
         };
         updateChatForRole();
@@ -105,7 +123,7 @@ describe('updateChatForRole', () => {
 
 describe('sendChatMessage (via UI interaction)', () => {
     test('sends through spectator channel when player is spectator', () => {
-        (globalThis as Record<string, unknown>).EigennamenClient = {
+        (globalThis as unknown as Record<string, unknown>).EigennamenClient = {
             player: { sessionId: 's1', role: 'spectator', team: null },
             sendMessage: mockSendMessage,
         };
@@ -212,7 +230,7 @@ describe('handleChatMessage auto-scroll', () => {
         Object.defineProperty(messagesEl, 'clientHeight', { value: 200, writable: true });
 
         handleChatMessage({
-            from: { nickname: 'Test', team: null, role: null },
+            from: { nickname: 'Test', team: null, role: 'spectator' },
             text: 'Test message',
         });
 

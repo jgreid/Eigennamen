@@ -8,7 +8,7 @@
 
 // Track registered handlers (same harness pattern as gameEventHandlersExtended).
 const eventHandlers: Record<string, (...args: unknown[]) => void> = {};
-(globalThis as Record<string, unknown>).EigennamenClient = {
+(globalThis as unknown as Record<string, unknown>).EigennamenClient = {
     on: jest.fn((event: string, handler: (...args: unknown[]) => void) => {
         eventHandlers[event] = handler;
     }),

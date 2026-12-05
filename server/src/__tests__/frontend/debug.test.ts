@@ -31,7 +31,7 @@ function createMockState(): AppState {
         gameState: { currentTurn: 'red', gameOver: false } as AppState['gameState'],
         timerState: { active: false } as AppState['timerState'],
         multiplayerPlayers: [],
-    } as AppState;
+    } as unknown as AppState;
 }
 
 beforeEach(() => {
@@ -195,7 +195,7 @@ describe('setState', () => {
         setState(mockState, '__proto__.polluted', 'x', 'test');
         setState(mockState, 'constructor.prototype.polluted', 'x', 'test');
         // Object.prototype must remain unpolluted.
-        expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+        expect(({} as unknown as Record<string, unknown>).polluted).toBeUndefined();
         expect(errorSpy).toHaveBeenCalled();
         errorSpy.mockRestore();
     });

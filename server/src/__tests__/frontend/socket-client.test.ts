@@ -103,7 +103,7 @@ function setupGlobalIO(): void {
     mockSocket = createMockSocket();
     const ioFn = jest.fn(() => mockSocket) as jest.Mock & { Manager: jest.Mock };
     ioFn.Manager = jest.fn();
-    (globalThis as Record<string, unknown>).io = ioFn;
+    (globalThis as unknown as Record<string, unknown>).io = ioFn;
 }
 
 // Install before import so the IIFE's isSocketIOReady() returns true during load.
@@ -125,7 +125,7 @@ import { createRoom, joinRoom, requestResync } from '../../frontend/socket-clien
 type EigennamenClientType = Record<string, any>;
 
 function getClient(): EigennamenClientType {
-    return (globalThis as Record<string, unknown>).EigennamenClient as EigennamenClientType;
+    return (globalThis as unknown as Record<string, unknown>).EigennamenClient as EigennamenClientType;
 }
 
 /* -------------------------------------------------------------------------- */

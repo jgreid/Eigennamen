@@ -1,0 +1,20 @@
+{
+  // Type-checks the FRONTEND test suites (src/__tests__/frontend/**) with the
+  // frontend compiler settings (DOM lib, bundler resolution), which the backend
+  // tsconfig.test.json cannot provide. Part of `npm run typecheck:test` (N27b).
+  // Relaxes the same fixture-noise checks as tsconfig.test.json so the pass flags
+  // real drift: stale role names, wrong call signatures, outdated payload shapes.
+  "extends": "./tsconfig.frontend.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node", "jest"],
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "noImplicitAny": false,
+    "noUncheckedIndexedAccess": false,
+    "useUnknownInCatchVariables": false,
+    "noImplicitReturns": false
+  },
+  "include": ["src/frontend/**/*.ts", "src/shared/**/*.ts", "src/__tests__/frontend/**/*.ts"],
+  "exclude": ["node_modules"]
+}

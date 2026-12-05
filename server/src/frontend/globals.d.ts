@@ -14,7 +14,7 @@ interface EigennamenPlayer {
     sessionId?: string;
     nickname: string;
     team: 'red' | 'blue' | null;
-    role: 'spymaster' | 'clicker' | 'spectator' | null;
+    role: 'spymaster' | 'clicker' | 'advisor' | 'observer' | 'spectator' | null;
     isHost: boolean;
     connected: boolean;
 }

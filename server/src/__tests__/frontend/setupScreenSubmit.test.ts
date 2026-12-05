@@ -10,8 +10,8 @@ const mockConnect = jest.fn().mockResolvedValue(undefined);
 const mockJoinRoom = jest.fn();
 const mockCreateRoom = jest.fn();
 const mockUpdateSettings = jest.fn();
-const mockIsConnected = jest.fn(() => false);
-(globalThis as Record<string, unknown>).EigennamenClient = {
+const mockIsConnected = jest.fn((..._args: unknown[]) => false);
+(globalThis as unknown as Record<string, unknown>).EigennamenClient = {
     connect: mockConnect,
     joinRoom: mockJoinRoom,
     createRoom: mockCreateRoom,
@@ -130,7 +130,7 @@ beforeEach(() => {
     jest.clearAllMocks();
     mockIsConnected.mockReturnValue(false);
     state.currentRoomId = null;
-    (state as Record<string, unknown>).teamNames = { red: 'Red', blue: 'Blue' };
+    (state as unknown as Record<string, unknown>).teamNames = { red: 'Red', blue: 'Blue' };
 });
 
 // ========== JOIN FORM SUBMISSION ==========

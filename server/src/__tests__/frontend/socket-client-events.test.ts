@@ -155,7 +155,7 @@ describe('registerAllEventListeners', () => {
     describe('player:updated', () => {
         test('merges changes when update matches current player', () => {
             const { handlers, client } = setup();
-            client.player = { playerId: 'p1', nickname: 'Old', team: 'red', role: 'guesser' } as Player;
+            client.player = { playerId: 'p1', nickname: 'Old', team: 'red', role: 'clicker' } as Player;
 
             handlers['player:updated']({ playerId: 'p1', changes: { team: 'blue' } });
 

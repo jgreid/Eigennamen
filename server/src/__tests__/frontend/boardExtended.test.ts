@@ -49,7 +49,6 @@ function setupGameState(
     state.gameState.cardScores = opts.cardScores ?? [];
     state.gameState.gameOver = opts.gameOver ?? false;
     state.gameState.currentTurn = 'red';
-    state.gameState.gameMode = opts.gameMode ?? 'classic';
     state.gameMode = opts.gameMode ?? 'classic';
     state.playerTeam = null;
     state.spymasterTeam = null;

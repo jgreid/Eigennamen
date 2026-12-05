@@ -64,7 +64,7 @@ npm run lint                # ESLint, --max-warnings 0
 npm run lint:promises       # type-aware no-floating-promises (an unhandled rejection shuts prod down)
 npm run format              # Prettier write (format:check to verify)
 npm run typecheck           # backend + frontend tsc
-npm run typecheck:test      # tsc over the backend test suites (CI-blocking)
+npm run typecheck:test      # tsc over the backend and frontend test suites (CI-blocking)
 npm run build               # tsc + esbuild + Lua copy (prebuild runs clean + typecheck)
 npm run test:e2e            # Playwright (16 specs in e2e/); test:e2e:install first
 

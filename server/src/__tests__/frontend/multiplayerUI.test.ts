@@ -454,14 +454,14 @@ describe('multiplayerUI module', () => {
             (global as any).EigennamenClient.player = { isHost: true };
             state.gameState.gameOver = false;
 
-            forfeitGame();
+            forfeitGame('red');
 
             expect((global as any).EigennamenClient.forfeit).toHaveBeenCalled();
         });
 
         test('does nothing when game is over', () => {
             state.gameState.gameOver = true;
-            forfeitGame();
+            forfeitGame('red');
             expect((global as any).EigennamenClient.forfeit).not.toHaveBeenCalled();
         });
     });
@@ -531,8 +531,8 @@ function createPlayer(
     playerId: string,
     nickname: string,
     isHost: boolean,
-    team: string | null = null,
-    role: string | null = null
+    team: ServerPlayerData['team'] = null,
+    role: ServerPlayerData['role'] = null
 ): ServerPlayerData {
     return { playerId, nickname, isHost, team, role, connected: true };
 }

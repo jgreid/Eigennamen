@@ -291,7 +291,7 @@ describe('reveal → render pipeline (integration)', () => {
 
     it('card without server type falls back to neutral with existing types', () => {
         // Edge case: server doesn't send type (shouldn't happen but test the fallback)
-        state.gameState.types[7] = null;
+        state.gameState.types[7] = null as unknown as string;
         revealCardFromServer(7, {
             redScore: 0,
             blueScore: 0,

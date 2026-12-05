@@ -230,7 +230,7 @@ describe('Frontend Handler Registration', () => {
         state.revealTimeouts = new Map();
         state.revealTimestamps = new Map();
         state.roleChange = { phase: 'idle' };
-        state.gameState = {
+        (state as { gameState: unknown }).gameState = {
             words: [],
             types: [],
             revealed: [],

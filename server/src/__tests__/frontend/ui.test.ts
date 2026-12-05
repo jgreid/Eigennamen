@@ -167,7 +167,7 @@ describe('showToast', () => {
     });
 
     test('caps at MAX_TOASTS (5) by dismissing oldest', () => {
-        const toasts = [];
+        const toasts: HTMLDivElement[] = [];
         for (let i = 0; i < 6; i++) {
             toasts.push(showToast(`Toast ${i}`, 'info', 60000)!);
         }
