@@ -93,9 +93,9 @@ export async function syncSpectatorRoomMembership(
             const shouldBeInSpectatorRoom = isPlayerSpectator(currentPlayer);
 
             if (shouldBeInSpectatorRoom) {
-                socket.join(spectatorRoom);
+                void socket.join(spectatorRoom);
             } else {
-                socket.leave(spectatorRoom);
+                void socket.leave(spectatorRoom);
             }
         })
         .catch((err) => {

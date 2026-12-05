@@ -74,6 +74,11 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
+      # Type-aware promise safety (R82): a floating promise rejects unhandled,
+      # and production shuts down on any unhandled rejection (src/index.ts).
+      - name: Run promise-safety lint
+        run: npm run lint:promises
+
       - name: Syntax-check build/loadtest scripts (node --check)
         # N33: the repo-root .mjs scripts (one runs in the Dockerfile embeddings
         # build) and loadtest JS were outside every gate; this is a cheap syntax floor.

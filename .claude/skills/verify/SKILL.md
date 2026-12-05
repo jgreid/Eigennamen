@@ -18,7 +18,7 @@ green PR in almost every case (the exceptions are E2E, Docker and `npm audit`).
 ## 2. Before committing: the required gates
 
 ```bash
-npm run typecheck && npm run typecheck:test && npm run lint && npm run format:check && npm test -- --silent
+npm run typecheck && npm run typecheck:test && npm run lint && npm run lint:promises && npm run format:check && npm test -- --silent
 ```
 
 `npm test` takes about 90 seconds. If something fails, re-run only the failing suites

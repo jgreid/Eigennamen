@@ -245,8 +245,8 @@ export default function roomReconnectionHandlers(io: Server, socket: GameSocket)
                     'room:reconnect'
                 );
 
-                socket.join(`room:${code}`);
-                socket.join(`player:${socket.sessionId}`);
+                void socket.join(`room:${code}`);
+                void socket.join(`player:${socket.sessionId}`);
                 // Set roomCode immediately after joining socket rooms so that
                 // any concurrent event handlers see consistent state between
                 // socket.roomCode and Redis (the player is already persisted).
@@ -254,9 +254,9 @@ export default function roomReconnectionHandlers(io: Server, socket: GameSocket)
 
                 const isSpectator = player.role === 'spectator' || !player.team;
                 if (isSpectator) {
-                    socket.join(`spectators:${code}`);
+                    void socket.join(`spectators:${code}`);
                 } else {
-                    socket.leave(`spectators:${code}`);
+                    void socket.leave(`spectators:${code}`);
                 }
 
                 const roomStats: RoomStats = await playerService.getRoomStats(code).catch((err: Error) => {
