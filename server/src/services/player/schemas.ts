@@ -9,7 +9,14 @@ export const playerSchema = z.object({
     sessionId: z.string(),
     roomCode: z.string(),
     nickname: z.string(),
-    team: z.enum(['red', 'blue']).nullable(),
+    // Absent and null both mean "no team". safeTeamSwitch.lua writes cjson.null,
+    // and Upstash's Lua emulation (production) drops null-valued fields, so the
+    // stored JSON can lack `team` entirely; requiring the key made getPlayer()
+    // treat that player as corrupted and delete it (R14).
+    team: z
+        .enum(['red', 'blue'])
+        .nullish()
+        .transform((team) => team ?? null),
     // Must stay in sync with setRole.lua, validators/playerSchemas.ts and the Role
     // type. Omitting 'advisor'/'observer' here made getPlayer() treat those records
     // as corrupted and delete them (breaking advisor bots and human observers).

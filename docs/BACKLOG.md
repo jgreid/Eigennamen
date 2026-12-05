@@ -21,7 +21,7 @@ ledger ids, so never renumber. Severity: H / M / L.
 | -- | --- | ---- | ------ |
 | R17 | M | Lock budgets shorter than the inner operation (P0-3 invariant) | game paths done (`utils/lockBudgets.ts`); player-role handlers and `botService` still use 5 s budgets around 5–7 Redis calls (R17b) |
 | R18 | M | WATCH/MULTI transactions share one Redis connection, so isolation is not guaranteed; move the five WATCH paths into Lua | open |
-| R14 | L | `playerSchema.team` nullable but not optional; Upstash null-drop can make `getPlayer` fail | open |
+| R14 | L | `playerSchema.team` nullable but not optional; Upstash null-drop can make `getPlayer` fail | done (absent team reads as null; `playerService.test.ts`) |
 | R4 | L | Two humans can end up holding one team's spymaster seat after a reconnect | open |
 | R8 | M | Room `status` never leaves `'playing'`; REST and admin show idle rooms as playing | open |
 | R13 | L | Offline queue can replay `game:endTurn` into a later turn after reconnect | open |

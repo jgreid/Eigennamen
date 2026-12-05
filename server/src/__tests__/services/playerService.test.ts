@@ -198,6 +198,20 @@ describe('Player Service', () => {
             expect(mockRedis.del).toHaveBeenCalledWith('player:session-123');
         });
 
+        // R14: Upstash drops null-valued fields that safeTeamSwitch.lua writes
+        // as cjson.null, so a team-less player can come back with no `team` key.
+        // That must read as team=null, not as corrupted data to delete.
+        test('treats a missing team key as team=null without deleting the record', async () => {
+            const { team: _team, ...withoutTeam } = mockPlayer({ team: null }) as any;
+            mockRedis.get.mockResolvedValue(JSON.stringify(withoutTeam));
+
+            const player = await playerService.getPlayer('session-123');
+
+            expect(player).not.toBeNull();
+            expect(player!.team).toBeNull();
+            expect(mockRedis.del).not.toHaveBeenCalled();
+        });
+
         // Regression: the playerSchema role enum previously omitted 'advisor' and
         // 'observer', so getPlayer treated advisor bots / human observers as
         // corrupted and DELETED their record. These roles must round-trip intact.
