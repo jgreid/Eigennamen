@@ -152,7 +152,7 @@ describe('Game Board Generation', () => {
         const seed = hashString('test-seed');
         const firstTeam = seededRandom(seed + 1000) > 0.5 ? 'red' : 'blue';
 
-        let types = [];
+        let types: any[] = [];
         if (firstTeam === 'red') {
             types = [...Array(FIRST_TEAM_CARDS).fill('red'), ...Array(SECOND_TEAM_CARDS).fill('blue')];
         } else {
@@ -183,7 +183,7 @@ describe('Game Board Generation', () => {
 
         // First run
         const firstTeam1 = seededRandom(numericSeed + 1000) > 0.5 ? 'red' : 'blue';
-        let types1 = [];
+        let types1: any[] = [];
         if (firstTeam1 === 'red') {
             types1 = [...Array(9).fill('red'), ...Array(8).fill('blue')];
         } else {
@@ -194,7 +194,7 @@ describe('Game Board Generation', () => {
 
         // Second run
         const firstTeam2 = seededRandom(numericSeed + 1000) > 0.5 ? 'red' : 'blue';
-        let types2 = [];
+        let types2: any[] = [];
         if (firstTeam2 === 'red') {
             types2 = [...Array(9).fill('red'), ...Array(8).fill('blue')];
         } else {

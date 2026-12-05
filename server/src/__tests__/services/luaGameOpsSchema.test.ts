@@ -20,6 +20,7 @@ describe('gameStateSchema drift guard', () => {
         id: 'game-1',
         seed: 'seed-1',
         wordListId: null,
+        wordListName: 'Saved list',
         words: ['A', 'B', 'C'],
         wordPool: ['A', 'B', 'C', 'D'],
         types: ['red', 'blue', 'neutral'],
@@ -39,7 +40,7 @@ describe('gameStateSchema drift guard', () => {
         stateVersion: 1,
         createdAt: 1_700_000_000_000,
         gameMode: 'classic',
-        duetTypes: ['green', 'green', 'assassin'],
+        duetTypes: ['green', 'green', 'assassin'] as any,
         timerTokens: 9,
         greenFound: 0,
         greenTotal: 15,
@@ -55,6 +56,7 @@ describe('gameStateSchema drift guard', () => {
         matchOver: false,
         matchWinner: null,
         firstTeamHistory: ['red'],
+        endReason: 'completed',
     };
 
     test('the schema shape covers every GameState field (no silent stripping)', () => {

@@ -45,7 +45,7 @@ const clickerView = (words: string[], clue: string, number: number, guessesUsed 
     revealed: words.map(() => false),
     types: words.map(() => null),
     currentTurn: 'red',
-    currentClue: { word: clue, number },
+    currentClue: { word: clue, number, team: 'red' },
     guessesUsed,
     guessesAllowed: number + 1,
 });
@@ -96,7 +96,7 @@ describe('4.1 frame switch: the uniform-weak tell flips the sense', () => {
             revealed: [true, false, false, false],
             types: ['red', null, null, null],
             currentTurn: 'red',
-            currentClue: { word: 'Tinder', number: 2 },
+            currentClue: { word: 'Tinder', number: 2, team: 'red' },
             guessesUsed: 1,
             guessesAllowed: 3,
         };
@@ -143,7 +143,7 @@ describe('4.1 frame switch: the uniform-weak tell flips the sense', () => {
             revealed: [true, false, false, false],
             types: ['red', null, null, null],
             currentTurn: 'red',
-            currentClue: { word: 'Fable', number: 2 },
+            currentClue: { word: 'Fable', number: 2, team: 'red' },
             guessesUsed: 1,
             guessesAllowed: 3,
         };

@@ -94,7 +94,7 @@ describe('Game History Service', () => {
             return 1;
         });
 
-        mockRedis.zRange.mockImplementation(async (key, start, end, options = {}) => {
+        mockRedis.zRange.mockImplementation(async (key, start, end, options: any = {}) => {
             const data = storage[`zset:${key}`] || [];
             let result = [...data];
 
@@ -242,7 +242,7 @@ describe('Game History Service', () => {
         });
 
         test('generates unique ID if game has none', async () => {
-            const gameWithoutId = { ...mockGameData };
+            const gameWithoutId: any = { ...mockGameData };
             delete gameWithoutId.id;
 
             const result = await gameHistoryService.saveGameResult('ROOM1', gameWithoutId);
@@ -1231,3 +1231,6 @@ describe('Game History Service', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

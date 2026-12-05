@@ -89,7 +89,7 @@ describe('Distributed Lock Edge Cases', () => {
 
             const lock = new DistributedLock({ retryDelay: 5, maxRetries: 2 });
             const attempts = 5;
-            const promises = [];
+            const promises: any[] = [];
 
             for (let i = 0; i < attempts; i++) {
                 promises.push(lock.acquire('concurrent-lock'));
@@ -253,3 +253,6 @@ describe('Distributed Lock Edge Cases', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

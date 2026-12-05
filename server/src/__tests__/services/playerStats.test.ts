@@ -182,7 +182,7 @@ describe('player/stats', () => {
             mockedGetPlayersInRoom.mockResolvedValue([
                 makePlayer({ team: 'red', role: 'spymaster', nickname: 'RedSpy', connected: true }),
                 makePlayer({ team: 'red', role: 'clicker', nickname: 'RedClick', connected: true }),
-                makePlayer({ team: 'red', role: 'guesser', nickname: 'RedGuess', connected: true }),
+                makePlayer({ team: 'red', role: 'advisor', nickname: 'RedAdvisor', connected: true }),
                 makePlayer({ team: 'blue', role: 'spymaster', nickname: 'BlueSpy', connected: true }),
                 makePlayer({ team: 'blue', role: 'clicker', nickname: 'BlueClick', connected: true }),
                 makePlayer({ role: 'spectator', connected: true }),
@@ -248,7 +248,7 @@ describe('player/stats', () => {
             mockedGetPlayersInRoom.mockResolvedValue([
                 makePlayer({ team: null, role: 'spectator', connected: true }),
                 makePlayer({ team: null, role: 'spectator', connected: true }),
-                makePlayer({ team: 'red', role: 'guesser', nickname: 'RedG', connected: true }),
+                makePlayer({ team: 'red', role: 'advisor', nickname: 'RedG', connected: true }),
             ]);
 
             const stats = await getRoomStats('ROOM01');
@@ -276,8 +276,8 @@ describe('player/stats', () => {
 
         it('counts guesser role in team total but not as spymaster/clicker', async () => {
             mockedGetPlayersInRoom.mockResolvedValue([
-                makePlayer({ team: 'blue', role: 'guesser', nickname: 'Guesser1', connected: true }),
-                makePlayer({ team: 'blue', role: 'guesser', nickname: 'Guesser2', connected: true }),
+                makePlayer({ team: 'blue', role: 'advisor', nickname: 'Guesser1', connected: true }),
+                makePlayer({ team: 'blue', role: 'advisor', nickname: 'Guesser2', connected: true }),
             ]);
 
             const stats = await getRoomStats('ROOM01');

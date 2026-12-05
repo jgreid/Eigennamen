@@ -24,7 +24,7 @@ const {
 type AnyRecord = Record<string, any>;
 
 // Mock Redis and logger for gameService imports
-let mockRedis: AnyRecord;
+let mockRedis!: AnyRecord;
 
 jest.mock('../../config/redis', () => ({
     getRedis: () => mockRedis,
@@ -309,3 +309,6 @@ describe('Match Mode Constants', () => {
         expect(median).toBe(-1);
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

@@ -31,7 +31,7 @@ const mockGetTimerStatus = jest.fn().mockResolvedValue(null);
 jest.mock('../../socket/index', () => ({
     getTimerStatus: jest.fn().mockResolvedValue(null),
     startTurnTimer: jest.fn().mockResolvedValue({}),
-    stopTurnTimer: jest.fn().mockResolvedValue(),
+    stopTurnTimer: jest.fn().mockResolvedValue(undefined),
 }));
 
 // room:reconnect now serializes its connected:true write under the same
@@ -46,7 +46,7 @@ jest.mock('../../socket/socketFunctionProvider', () => ({
     getSocketFunctions: jest.fn(() => ({
         getTimerStatus: mockGetTimerStatus,
         startTurnTimer: jest.fn().mockResolvedValue({}),
-        stopTurnTimer: jest.fn().mockResolvedValue(),
+        stopTurnTimer: jest.fn().mockResolvedValue(undefined),
         emitToRoom: jest.fn(),
         emitToPlayer: jest.fn(),
         getIO: jest.fn(),
@@ -666,3 +666,6 @@ describe('Room Resync and Recovery Handlers', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

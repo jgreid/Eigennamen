@@ -16,7 +16,7 @@ const MODULES_DIR = path.resolve(__dirname, '../../public/js/modules');
  * Returns array of { symbols: string[], source: string, line: number }
  */
 function parseImports(source) {
-    const results = [];
+    const results: any[] = [];
     // Match: import { a, b, c } from './file.js';
     // Handles multiline imports
     const importRegex = /import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/g;
@@ -95,7 +95,7 @@ describe('Module import/export validation', () => {
     });
 
     it('every named import should have a matching export in its source module', () => {
-        const errors = [];
+        const errors: any[] = [];
 
         for (const file of moduleFiles) {
             const filePath = path.join(MODULES_DIR, file);

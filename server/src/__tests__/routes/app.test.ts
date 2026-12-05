@@ -431,7 +431,7 @@ describe('Express Application - Production Mode', () => {
 
     beforeEach(() => {
         jest.resetModules();
-        process.exit = jest.fn();
+        process.exit = jest.fn() as unknown as typeof process.exit;
     });
 
     afterEach(() => {
@@ -490,3 +490,6 @@ describe('Express Application - Fly.io Environment', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

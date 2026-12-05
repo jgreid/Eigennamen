@@ -603,3 +603,6 @@ describe('clue-debt tracker (reconcileClueMemory, Phase 4.3)', () => {
         expect(duet.clues.red).toEqual([]);
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

@@ -362,3 +362,6 @@ describe('Room Service Error Scenarios', () => {
         await expect(roomService.createRoom('test-room', 'session-123', {})).rejects.toThrow('Redis write failed');
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

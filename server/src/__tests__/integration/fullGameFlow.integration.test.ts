@@ -278,7 +278,7 @@ describe('Full Game Flow Integration Tests', () => {
 
     // Helper to create connected client
     async function createClient(sessionId = uuidv4()) {
-        return new Promise((resolve, reject) => {
+        return new Promise<any>((resolve, reject) => {
             const client = Client(SOCKET_URL, {
                 transports: ['websocket'],
                 timeout: CONNECTION_TIMEOUT,
@@ -306,7 +306,7 @@ describe('Full Game Flow Integration Tests', () => {
 
     // Helper to wait for event
     function waitForEvent(client, event, timeout = 10000) {
-        return new Promise((resolve, reject) => {
+        return new Promise<any>((resolve, reject) => {
             const timer = setTimeout(() => reject(new Error(`Timeout waiting for ${event}`)), timeout);
             client.once(event, (data) => {
                 clearTimeout(timer);
@@ -490,3 +490,6 @@ describe('Full Game Flow Integration Tests', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

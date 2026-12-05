@@ -70,12 +70,12 @@ describe('Rate Limit Handler Extended Tests', () => {
     describe('createRateLimitedHandler Advanced Scenarios', () => {
         test('handles error without message', async () => {
             const error = new Error();
-            error.code = 'EMPTY_MESSAGE';
+            (error as any).code = 'EMPTY_MESSAGE';
             const handler = jest.fn().mockRejectedValue(error);
             const wrapped = createRateLimitedHandler(mockSocket, 'player:setTeam', handler);
 
             await wrapped({});
-            await new Promise((resolve) => setTimeout(resolve, 10));
+            await new Promise<any>((resolve) => setTimeout(resolve, 10));
 
             // Error with code but no message - should emit with that code
             expect(mockSocket.emit).toHaveBeenCalledWith(
@@ -91,7 +91,7 @@ describe('Rate Limit Handler Extended Tests', () => {
             const wrapped = createRateLimitedHandler(mockSocket, 'chat:message', handler);
 
             await wrapped({});
-            await new Promise((resolve) => setTimeout(resolve, 10));
+            await new Promise<any>((resolve) => setTimeout(resolve, 10));
 
             // String thrown should result in undefined code/message
             expect(mockSocket.emit).toHaveBeenCalledWith('chat:error', {
@@ -106,7 +106,7 @@ describe('Rate Limit Handler Extended Tests', () => {
             const wrapped = createRateLimitedHandler(mockSocket, 'game:board:update', handler);
 
             await wrapped({});
-            await new Promise((resolve) => setTimeout(resolve, 10));
+            await new Promise<any>((resolve) => setTimeout(resolve, 10));
 
             // Should use first part as error event prefix
             expect(mockSocket.emit).toHaveBeenCalledWith('game:error', expect.any(Object));
@@ -124,7 +124,7 @@ describe('Rate Limit Handler Extended Tests', () => {
             const wrapped = createRateLimitedHandler(mockSocket, 'room:create', handler);
 
             await wrapped({});
-            await new Promise((resolve) => setTimeout(resolve, 10));
+            await new Promise<any>((resolve) => setTimeout(resolve, 10));
 
             expect(handler).not.toHaveBeenCalled();
             expect(mockSocket.emit).toHaveBeenCalledWith('room:error', {
@@ -144,7 +144,7 @@ describe('Rate Limit Handler Extended Tests', () => {
             const wrapped = createRateLimitedHandler(mockSocket, 'game:reveal', handler);
 
             await wrapped({});
-            await new Promise((resolve) => setTimeout(resolve, 10));
+            await new Promise<any>((resolve) => setTimeout(resolve, 10));
 
             expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('Rate limit exceeded'));
         });
@@ -153,7 +153,7 @@ describe('Rate Limit Handler Extended Tests', () => {
     describe('Concurrent Handler Calls', () => {
         test('handles multiple concurrent calls', async () => {
             const handler = jest.fn().mockImplementation(async (data) => {
-                await new Promise((resolve) => setTimeout(resolve, 5));
+                await new Promise<any>((resolve) => setTimeout(resolve, 5));
                 return data;
             });
             const wrapped = createRateLimitedHandler(mockSocket, 'game:reveal', handler);
@@ -162,9 +162,12 @@ describe('Rate Limit Handler Extended Tests', () => {
             const promises = [wrapped({ id: 1 }), wrapped({ id: 2 }), wrapped({ id: 3 })];
 
             await Promise.all(promises);
-            await new Promise((resolve) => setTimeout(resolve, 20));
+            await new Promise<any>((resolve) => setTimeout(resolve, 20));
 
             expect(handler).toHaveBeenCalledTimes(3);
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

@@ -568,9 +568,9 @@ describe('disconnectHandler', () => {
             await callback('ROOM01');
 
             // Timer restart runs in setImmediate — flush it
-            await new Promise((resolve) => setImmediate(resolve));
+            await new Promise<any>((resolve) => setImmediate(resolve));
             // Allow the async IIFE to settle
-            await new Promise((resolve) => setTimeout(resolve, 10));
+            await new Promise<any>((resolve) => setTimeout(resolve, 10));
 
             expect(startTurnTimer).toHaveBeenCalledWith('ROOM01', 60);
         });
@@ -581,8 +581,8 @@ describe('disconnectHandler', () => {
             (isRedisHealthy as jest.Mock).mockResolvedValue(false);
 
             await callback('ROOM01');
-            await new Promise((resolve) => setImmediate(resolve));
-            await new Promise((resolve) => setTimeout(resolve, 10));
+            await new Promise<any>((resolve) => setImmediate(resolve));
+            await new Promise<any>((resolve) => setTimeout(resolve, 10));
 
             expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('Redis not healthy'));
             expect(startTurnTimer).not.toHaveBeenCalled();
@@ -599,8 +599,8 @@ describe('disconnectHandler', () => {
                 .mockRejectedValueOnce(new Error('Lock not acquired')); // timer-restart: reject
 
             await callback('ROOM01');
-            await new Promise((resolve) => setImmediate(resolve));
-            await new Promise((resolve) => setTimeout(resolve, 10));
+            await new Promise<any>((resolve) => setImmediate(resolve));
+            await new Promise<any>((resolve) => setTimeout(resolve, 10));
 
             expect(startTurnTimer).not.toHaveBeenCalled();
         });
@@ -615,8 +615,8 @@ describe('disconnectHandler', () => {
             roomService.getRoom.mockResolvedValue(null);
 
             await callback('ROOM01');
-            await new Promise((resolve) => setImmediate(resolve));
-            await new Promise((resolve) => setTimeout(resolve, 10));
+            await new Promise<any>((resolve) => setImmediate(resolve));
+            await new Promise<any>((resolve) => setTimeout(resolve, 10));
 
             expect(startTurnTimer).not.toHaveBeenCalled();
         });
@@ -632,8 +632,8 @@ describe('disconnectHandler', () => {
             });
 
             await callback('ROOM01');
-            await new Promise((resolve) => setImmediate(resolve));
-            await new Promise((resolve) => setTimeout(resolve, 10));
+            await new Promise<any>((resolve) => setImmediate(resolve));
+            await new Promise<any>((resolve) => setTimeout(resolve, 10));
 
             expect(startTurnTimer).not.toHaveBeenCalled();
         });
@@ -651,8 +651,8 @@ describe('disconnectHandler', () => {
             });
 
             await callback('ROOM01');
-            await new Promise((resolve) => setImmediate(resolve));
-            await new Promise((resolve) => setTimeout(resolve, 10));
+            await new Promise<any>((resolve) => setImmediate(resolve));
+            await new Promise<any>((resolve) => setTimeout(resolve, 10));
 
             expect(startTurnTimer).not.toHaveBeenCalled();
         });
@@ -670,7 +670,7 @@ describe('disconnectHandler', () => {
 
         const optionsFor = (prefix: string): { lockTimeout: number } | undefined => {
             const call = mockWithLock.mock.calls.find((c: unknown[]) => String(c[0]).startsWith(prefix));
-            return call ? (call[2] as { lockTimeout: number }) : undefined;
+            return call ? ((call as unknown[])[2] as { lockTimeout: number }) : undefined;
         };
 
         it('timer-expire outlasts getGame + endTurn (which takes the reveal lock)', async () => {
@@ -706,3 +706,6 @@ describe('disconnectHandler', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

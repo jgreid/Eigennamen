@@ -55,7 +55,7 @@ jest.mock('../../utils/logger', () => ({
 import { DistributedLock } from '../../utils/distributedLock';
 
 function sleep(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
+    return new Promise<any>((resolve) => setTimeout(resolve, ms));
 }
 
 describe('Distributed Lock Contention', () => {

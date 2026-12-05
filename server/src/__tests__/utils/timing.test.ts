@@ -411,7 +411,7 @@ describe('Timing Middleware', () => {
             // Access through requestTiming by checking IDs
             const ids = new Set();
             for (let i = 0; i < 100; i++) {
-                const mockReq = { headers: {}, method: 'GET', path: '/test', get: jest.fn() };
+                const mockReq: any = { headers: {}, method: 'GET', path: '/test', get: jest.fn() };
                 const mockRes = { setHeader: jest.fn(), on: jest.fn() };
                 const mockNext = jest.fn();
 
@@ -424,3 +424,6 @@ describe('Timing Middleware', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

@@ -626,3 +626,6 @@ describe('Chat Handlers', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

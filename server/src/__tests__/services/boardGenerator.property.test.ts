@@ -201,7 +201,7 @@ describe('Board Layout Distribution', () => {
 
 describe('Word Selection Distribution', () => {
     const seeds = generateTestSeeds(SAMPLE_SIZE);
-    const words = DEFAULT_WORDS;
+    const words = [...DEFAULT_WORDS];
 
     test('selects exactly BOARD_SIZE words per game', () => {
         for (const seed of seeds) {

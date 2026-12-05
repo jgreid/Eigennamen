@@ -86,7 +86,11 @@ describe('Socket Authentication Middleware', () => {
     });
 
     describe('shouldTrustProxy / getClientIP', () => {
-        const createMockSocket = (address, forwardedFor = null, flyClientIP = null) => ({
+        const createMockSocket = (
+            address,
+            forwardedFor: string | null = null,
+            flyClientIP: string | null = null
+        ): any => ({
             handshake: {
                 address,
                 headers: {
@@ -336,7 +340,7 @@ describe('Socket Authentication Middleware', () => {
     });
 
     describe('authenticateSocket', () => {
-        const createMockSocket = (auth = {}, address = '192.168.1.1') => ({
+        const createMockSocket = (auth = {}, address = '192.168.1.1'): any => ({
             id: 'socket-123',
             handshake: {
                 auth,
@@ -937,3 +941,6 @@ describe('Socket Authentication Middleware', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

@@ -58,7 +58,7 @@ describe('Timeout Utility', () => {
         test('resolves with correct value for async operation', async () => {
             jest.useRealTimers();
 
-            const promise = new Promise((resolve) => {
+            const promise = new Promise<any>((resolve) => {
                 setTimeout(() => resolve({ data: 'test' }), 10);
             });
 
@@ -131,7 +131,7 @@ describe('Timeout Utility', () => {
 
         test('propagates original error when promise rejects before timeout', async () => {
             const originalError = new Error('Original failure');
-            originalError.code = 'ORIGINAL_CODE';
+            (originalError as any).code = 'ORIGINAL_CODE';
             const promise = Promise.reject(originalError);
 
             await expect(withTimeout(promise, 1000, 'errorTest')).rejects.toThrow('Original failure');
@@ -194,7 +194,7 @@ describe('Timeout Utility', () => {
 
         test('handles async function correctly', async () => {
             async function asyncOperation() {
-                await new Promise((resolve) => setTimeout(resolve, 10));
+                await new Promise<any>((resolve) => setTimeout(resolve, 10));
                 return 'async result';
             }
 
@@ -203,7 +203,7 @@ describe('Timeout Utility', () => {
         });
 
         test('race condition: promise resolves just before timeout', async () => {
-            const promise = new Promise((resolve) => {
+            const promise = new Promise<any>((resolve) => {
                 setTimeout(() => resolve('just in time'), 50);
             });
 
@@ -308,3 +308,6 @@ describe('Timeout Utility', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

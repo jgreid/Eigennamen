@@ -22,8 +22,8 @@ jest.mock('../../config/redis', () => {
     };
 
     const mockSubClient = {
-        subscribe: jest.fn().mockResolvedValue(),
-        unsubscribe: jest.fn().mockResolvedValue(),
+        subscribe: jest.fn().mockResolvedValue(undefined),
+        unsubscribe: jest.fn().mockResolvedValue(undefined),
     };
 
     return {
@@ -578,3 +578,6 @@ describe('Timer Service', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

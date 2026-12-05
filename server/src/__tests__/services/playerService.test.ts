@@ -628,7 +628,7 @@ describe('Player Service', () => {
         test('logs slow queries', async () => {
             const player = mockPlayer({ sessionId: 's1', connectedAt: 1000 });
             mockRedis.sMembers.mockImplementation(
-                () => new Promise((resolve) => setTimeout(() => resolve(['s1']), 60))
+                () => new Promise<any>((resolve) => setTimeout(() => resolve(['s1']), 60))
             );
             mockRedis.mGet.mockResolvedValue([JSON.stringify(player)]);
 
@@ -1466,3 +1466,6 @@ describe('Player Service', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

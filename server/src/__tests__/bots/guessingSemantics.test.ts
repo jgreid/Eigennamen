@@ -50,7 +50,7 @@ const clickerView = (words: string[], clue: string, number: number, guessesUsed 
     revealed: words.map(() => false),
     types: words.map(() => null),
     currentTurn: 'red',
-    currentClue: { word: clue, number },
+    currentClue: { word: clue, number, team: 'red' },
     guessesUsed,
     guessesAllowed: number + 1,
 });

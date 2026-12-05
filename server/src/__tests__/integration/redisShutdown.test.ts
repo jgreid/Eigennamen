@@ -15,7 +15,7 @@ import { Socket } from 'net';
 const CONNECT_TIMEOUT_MS = 20000;
 
 function canConnect(port: number): Promise<boolean> {
-    return new Promise((resolve) => {
+    return new Promise<any>((resolve) => {
         const socket = new Socket();
         socket.setTimeout(1000);
         socket.once('connect', () => {

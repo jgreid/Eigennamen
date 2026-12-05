@@ -248,7 +248,7 @@ describe('baked association table coverage', () => {
         // quietly degrade offline bot play on the standard board.
         const targets = new Set<string>();
         for (const words of Object.values(ASSOCIATIONS)) {
-            for (const w of words) targets.add(w.toUpperCase());
+            for (const w of words) targets.add((typeof w === 'string' ? w : w.word).toUpperCase());
         }
         const covered = DEFAULT_WORDS.filter((w) => targets.has(w.toUpperCase())).length;
         expect(covered / DEFAULT_WORDS.length).toBeGreaterThan(0.8);

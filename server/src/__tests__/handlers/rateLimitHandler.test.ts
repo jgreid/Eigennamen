@@ -66,7 +66,7 @@ describe('Rate Limit Handler', () => {
             await wrapped({ test: 'data' });
 
             // Give time for async callback
-            await new Promise((resolve) => setTimeout(resolve, 10));
+            await new Promise<any>((resolve) => setTimeout(resolve, 10));
 
             expect(handler).toHaveBeenCalledWith({ test: 'data' });
         });
@@ -74,14 +74,14 @@ describe('Rate Limit Handler', () => {
         test('emits error event when handler throws with safe error code', async () => {
             // Use a safe error code that allows message passthrough
             const error = new Error('Invalid input provided');
-            error.code = 'INVALID_INPUT';
+            (error as any).code = 'INVALID_INPUT';
             const handler = jest.fn().mockRejectedValue(error);
             const wrapped = createRateLimitedHandler(mockSocket, 'game:reveal', handler);
 
             await wrapped({ test: 'data' });
 
             // Give time for async callback
-            await new Promise((resolve) => setTimeout(resolve, 10));
+            await new Promise<any>((resolve) => setTimeout(resolve, 10));
 
             expect(mockSocket.emit).toHaveBeenCalledWith('game:error', {
                 code: 'INVALID_INPUT',
@@ -92,13 +92,13 @@ describe('Rate Limit Handler', () => {
         test('emits sanitized message for unknown error codes', async () => {
             // Non-safe error codes should have message sanitized
             const error = new Error('Internal server details');
-            error.code = 'UNKNOWN_CODE';
+            (error as any).code = 'UNKNOWN_CODE';
             const handler = jest.fn().mockRejectedValue(error);
             const wrapped = createRateLimitedHandler(mockSocket, 'room:join', handler);
 
             await wrapped({});
 
-            await new Promise((resolve) => setTimeout(resolve, 10));
+            await new Promise<any>((resolve) => setTimeout(resolve, 10));
 
             expect(mockSocket.emit).toHaveBeenCalledWith('room:error', {
                 code: 'UNKNOWN_CODE',
@@ -113,7 +113,7 @@ describe('Rate Limit Handler', () => {
 
             await wrapped({});
 
-            await new Promise((resolve) => setTimeout(resolve, 10));
+            await new Promise<any>((resolve) => setTimeout(resolve, 10));
 
             // Message should be sanitized for SERVER_ERROR
             expect(mockSocket.emit).toHaveBeenCalledWith('room:error', {
@@ -128,7 +128,7 @@ describe('Rate Limit Handler', () => {
 
             await wrapped({});
 
-            await new Promise((resolve) => setTimeout(resolve, 10));
+            await new Promise<any>((resolve) => setTimeout(resolve, 10));
 
             // Should use first part as error event prefix
             expect(mockSocket.emit).toHaveBeenCalledWith('simpleevent:error', expect.any(Object));
@@ -177,13 +177,13 @@ describe('Rate Limit Handler', () => {
             const wrapped = createRateLimitedHandler(testSocket, 'chat:message', handler);
 
             // Make many rapid requests
-            const promises = [];
+            const promises: any[] = [];
             for (let i = 0; i < 50; i++) {
                 promises.push(wrapped({ msg: i }));
             }
 
             await Promise.all(promises);
-            await new Promise((resolve) => setTimeout(resolve, 50));
+            await new Promise<any>((resolve) => setTimeout(resolve, 50));
 
             // Some should be rate limited (emit RATE_LIMITED error)
             const rateLimitedCalls = testSocket.emit.mock.calls.filter(
@@ -196,3 +196,6 @@ describe('Rate Limit Handler', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

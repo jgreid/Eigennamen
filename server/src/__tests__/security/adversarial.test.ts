@@ -440,7 +440,7 @@ describe('Adversarial Security Tests', () => {
             const limiter = createSocketRateLimiter({});
             const middleware = limiter.getLimiter('unknown:event');
             const socket = { id: 's1', clientIP: '1.2.3.4' };
-            const results = [];
+            const results: any[] = [];
             // An event with no configured limit is no longer an unlimited
             // pass-through: the conservative default (5 per 5s) eventually blocks.
             for (let i = 0; i < 10; i++) {
@@ -475,3 +475,6 @@ describe('Adversarial Security Tests', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

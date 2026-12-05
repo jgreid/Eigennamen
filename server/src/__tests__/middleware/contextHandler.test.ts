@@ -178,7 +178,7 @@ describe('contextHandler', () => {
                 isInRoom: true,
             });
             const error = new Error('Something broke');
-            error.code = 'SERVER_ERROR';
+            (error as any).code = 'SERVER_ERROR';
             const handler = jest.fn().mockRejectedValue(error);
 
             const wrappedFn = createContextHandler(mockSocket, 'game:reveal', null, { requireRoom: true }, handler);
@@ -198,7 +198,7 @@ describe('contextHandler', () => {
 
         it('emits error on context validation failure', async () => {
             const ctxError = new Error('You must be in a room');
-            ctxError.code = 'ROOM_NOT_FOUND';
+            (ctxError as any).code = 'ROOM_NOT_FOUND';
             getPlayerContext.mockRejectedValue(ctxError);
 
             const handler = jest.fn();
@@ -353,3 +353,6 @@ describe('contextHandler', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

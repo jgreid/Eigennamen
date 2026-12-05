@@ -28,7 +28,7 @@ const timerService = require('../../services/timerService');
 // Mock socket/index to avoid circular dependency issues
 jest.mock('../../socket/index', () => ({
     startTurnTimer: jest.fn().mockResolvedValue({}),
-    stopTurnTimer: jest.fn().mockResolvedValue(),
+    stopTurnTimer: jest.fn().mockResolvedValue(undefined),
 }));
 
 // Import clearGameStateCache to reset between tests
@@ -38,7 +38,7 @@ const { clearGameStateCache } = require('../../socket/playerContext');
 jest.mock('../../socket/socketFunctionProvider', () => ({
     getSocketFunctions: jest.fn(() => ({
         startTurnTimer: jest.fn().mockResolvedValue({}),
-        stopTurnTimer: jest.fn().mockResolvedValue(),
+        stopTurnTimer: jest.fn().mockResolvedValue(undefined),
         emitToRoom: jest.fn(),
         emitToPlayer: jest.fn(),
         getTimerStatus: jest.fn().mockResolvedValue(null),
@@ -206,7 +206,7 @@ describe('Game Handlers', () => {
         // "game in progress", so a stale/double start that gets rejected killed
         // the active turn's timer, which then never re-armed.
         test('does NOT stop the turn timer when a start is rejected as in-progress (N8)', async () => {
-            const stopSpy = jest.fn().mockResolvedValue();
+            const stopSpy = jest.fn().mockResolvedValue(undefined);
             require('../../socket/socketFunctionProvider').getSocketFunctions.mockReturnValue({
                 startTurnTimer: jest.fn().mockResolvedValue({}),
                 stopTurnTimer: stopSpy,
@@ -232,7 +232,7 @@ describe('Game Handlers', () => {
         });
 
         test('stops the turn timer once a start is accepted (N8 — normal path intact)', async () => {
-            const stopSpy = jest.fn().mockResolvedValue();
+            const stopSpy = jest.fn().mockResolvedValue(undefined);
             require('../../socket/socketFunctionProvider').getSocketFunctions.mockReturnValue({
                 startTurnTimer: jest.fn().mockResolvedValue({}),
                 stopTurnTimer: stopSpy,
@@ -807,7 +807,7 @@ describe('Game Handlers', () => {
                 gameOver: false,
                 types: ['red', 'blue', 'neutral'],
             });
-            gameService.abandonGame.mockResolvedValue();
+            gameService.abandonGame.mockResolvedValue(undefined);
 
             const handlers = mockSocket.on.mock.calls;
             const abandonHandler = handlers.find((h) => h[0] === 'game:abandon');
@@ -952,3 +952,6 @@ describe('Game Handlers', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

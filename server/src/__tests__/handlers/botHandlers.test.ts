@@ -16,7 +16,7 @@ jest.mock('../../utils/logger', () => ({ info: jest.fn(), error: jest.fn(), warn
 jest.mock('../../socket/socketFunctionProvider', () => ({
     getSocketFunctions: jest.fn(() => ({
         startTurnTimer: jest.fn().mockResolvedValue({}),
-        stopTurnTimer: jest.fn().mockResolvedValue(),
+        stopTurnTimer: jest.fn().mockResolvedValue(undefined),
         emitToRoom: jest.fn(),
         emitToPlayer: jest.fn(),
         getTimerStatus: jest.fn().mockResolvedValue(null),
@@ -231,3 +231,6 @@ describe('Bot Handlers', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};

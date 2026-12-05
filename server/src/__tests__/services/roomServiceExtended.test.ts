@@ -70,7 +70,7 @@ jest.mock('../../utils/logger', () => ({
 }));
 
 jest.mock('../../services/timerService', () => ({
-    stopTimer: jest.fn().mockResolvedValue(),
+    stopTimer: jest.fn().mockResolvedValue(undefined),
 }));
 
 // Mock playerService
@@ -90,7 +90,7 @@ jest.mock('../../services/playerService', () => ({
     }),
     getPlayer: jest.fn(async (sessionId) => mockPlayerStorage[sessionId] || null),
     getPlayersInRoom: jest.fn(async (roomCode) => {
-        return Object.values(mockPlayerStorage).filter((p) => p.roomCode === roomCode);
+        return Object.values(mockPlayerStorage).filter((p: any) => p.roomCode === roomCode);
     }),
     updatePlayer: jest.fn(async (sessionId, updates) => {
         if (mockPlayerStorage[sessionId]) {
@@ -102,7 +102,7 @@ jest.mock('../../services/playerService', () => ({
     removePlayer: jest.fn(async (sessionId) => {
         delete mockPlayerStorage[sessionId];
     }),
-    handleDisconnect: jest.fn().mockResolvedValue(),
+    handleDisconnect: jest.fn().mockResolvedValue(undefined),
     // FIX: Add atomicHostTransfer for H4 fix
     atomicHostTransfer: jest.fn().mockResolvedValue({ success: true }),
     // Sprint D1: buildPlayerData used for atomic join+create
@@ -626,3 +626,6 @@ describe('Room Service', () => {
         });
     });
 });
+
+// Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
+export {};
