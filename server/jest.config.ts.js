@@ -38,6 +38,16 @@ module.exports = {
     // renders. (N30)
     coverageReporters: ['text', 'lcov', 'html', 'json-summary'],
 
+    // Coverage thresholds MUST live here at the root: Jest ignores
+    // coverageThreshold inside a `projects` entry (it only prints a validation
+    // warning), which left the documented thresholds unenforced until R78.
+    // `global` covers the backend; the frontend has its own path key. Values are
+    // ratchets set just below the 2026-12-05 measurement: raise them as coverage
+    // grows, never lower them to get green.
+    coverageThreshold: {
+        global: { statements: 87, branches: 77, functions: 84, lines: 88 },
+        './src/frontend/': { statements: 87, branches: 72, functions: 78, lines: 89 },
+    },
     projects: [
         // ── Backend tests (Node environment) ──
         {
@@ -68,18 +78,6 @@ module.exports = {
                 '!src/types/**',
                 '!src/frontend/**',
             ],
-            // Note: Global thresholds are lower because redis.ts and socket/index.ts are
-            // infrastructure modules that require integration tests (real Redis, real
-            // Socket.IO) for meaningful coverage. Business logic modules (services,
-            // handlers, middleware) individually exceed 80%.
-            coverageThreshold: {
-                global: {
-                    branches: 75,
-                    functions: 85,
-                    lines: 80,
-                    statements: 80,
-                },
-            },
         },
 
         // ── Frontend tests (jsdom environment) ──
@@ -96,14 +94,6 @@ module.exports = {
                 '^(\\.\\.?\\/.*)\\.js$': '$1',
             },
             collectCoverageFrom: ['src/frontend/**/*.ts', '!src/frontend/types/**'],
-            coverageThreshold: {
-                global: {
-                    branches: 70,
-                    functions: 70,
-                    lines: 70,
-                    statements: 70,
-                },
-            },
         },
     ],
 };
