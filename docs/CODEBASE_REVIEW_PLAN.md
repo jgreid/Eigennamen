@@ -1,5 +1,7 @@
 # Codebase Review Plan — Third Pass (July 2026)
 
+> **Frozen (2026-12-05).** This ledger is history. Open items now live in [BACKLOG.md](BACKLOG.md); keep this file only so ids cited in code stay resolvable. Do not add new items here.
+
 The third codebase-wide review of Eigennamen. It is **additive to and non-overlapping
 with** [HARDENING_PLAN.md](HARDENING_PLAN.md) (the first pass) and
 [IMPROVEMENT_PLAN.md](IMPROVEMENT_PLAN.md) (the second pass). Every finding below was

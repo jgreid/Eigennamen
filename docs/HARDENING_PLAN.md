@@ -1,5 +1,7 @@
 # Hardening Plan
 
+> **Frozen (2026-12-05).** This ledger is history. Open items now live in [BACKLOG.md](BACKLOG.md); keep this file only so ids cited in code stay resolvable. Do not add new items here.
+
 This is the tracked remediation plan for the codebase-wide hardening review conducted in July 2026. It covers every confirmed finding from that review — game-integrity exploits, concurrency races, scaling-readiness gaps, and quality/documentation drift — with a concrete fix, the files it touches, the tests it needs, and how it sequences against the other items.
 
 **Status of this document:** Phase 0 (all 5 items) has shipped, with regression tests, and the full suite (167 suites / 4181 tests; baseline at the time of the review; current is 191 suites / 4904 tests), lint, and typecheck all pass. Phase 0 and Phase 1 have shipped; Phase 2 is planning only. The documentation fixes in [Phase 3 / Doc hygiene](#doc-hygiene-done-this-pass) landed earlier. Treat each item's status marker as the source of truth for what's actually shipped — update it in the same PR that closes the item.

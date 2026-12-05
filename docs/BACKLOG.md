@@ -1,0 +1,105 @@
+# Backlog — the single list of open work
+
+This is the only place open work is tracked. It consolidates everything still open from
+the four review ledgers (all now frozen history):
+
+| Prefix | Frozen ledger | Look up details there |
+| ------ | ------------- | --------------------- |
+| `P*` | [HARDENING_PLAN.md](HARDENING_PLAN.md) | root cause, fix sketch, tests |
+| `B* C* D* E* H*` | [IMPROVEMENT_PLAN.md](IMPROVEMENT_PLAN.md) | |
+| `N*` | [CODEBASE_REVIEW_PLAN.md](CODEBASE_REVIEW_PLAN.md) | |
+| `R*`, `I*` | [REVIEW_2026-09.md](REVIEW_2026-09.md) | file:line evidence for each finding |
+
+**How to use it.** Pick an item, do it with a regression test, and in the same PR change
+its status here (`open` → `done (#PR)`), or delete the row and add it to the Done log at
+the bottom. New findings go in as new rows with the next free `R` id. Code comments cite
+ledger ids, so never renumber. Severity: H / M / L.
+
+## 1. Security and correctness
+
+| Id | Sev | Item | Status |
+| -- | --- | ---- | ------ |
+| R17 | M | Lock budgets shorter than the inner operation (P0-3 invariant): resize each `lockTimeout`, sync the lock list in CLAUDE.md | open |
+| R18 | M | WATCH/MULTI transactions share one Redis connection, so isolation is not guaranteed; move the five WATCH paths into Lua | open |
+| R14 | L | `playerSchema.team` nullable but not optional; Upstash null-drop can make `getPlayer` fail | open |
+| R4 | L | Two humans can end up holding one team's spymaster seat after a reconnect | open |
+| R8 | M | Room `status` never leaves `'playing'`; REST and admin show idle rooms as playing | open |
+| R13 | L | Offline queue can replay `game:endTurn` into a later turn after reconnect | open |
+| R10 | L | Stale match scoreboard after leaving a match room | open |
+| R3 | L | Static `public/admin.html` served unauthenticated (UI shell only; API is guarded) | open |
+| R21 | L | `tonumber(ARGV[])` without fallbacks in 14 Lua scripts | open |
+| R20 | L | Unbounded `phraseVecCache` in `semantics/vectorBackend.ts` | open |
+| R23 | L | `pubSubHealth.ts` removes the Redis error loggers | open |
+| R15 | L | `app-fallback.js` 3 s watchdog wipes caches on a slow first load | open |
+| P3-2 | L | Field allowlist in `updatePlayer.lua` | open |
+| B8 | M | Embedded redis-server child orphaned on startup-failure and forced-shutdown paths | open |
+
+## 2. Maintainability and test signal
+
+| Id | Sev | Item | Status |
+| -- | --- | ---- | ------ |
+| N27 | M | Test suites are not type-checked (`npm run typecheck:test`, ~3,470 errors on 2026-12-05); burn down, then gate in CI | open |
+| P3-1 / H3 | L | Decompose `gameService.ts` (match rounds → `services/game/matchRounds.ts`) and `bots/strategies/spymasters.ts` | open |
+| R30 | M | Server handlers with no client emitter and vice versa (timer controls, ready check, reconnection token); wire or delete | open |
+| R31 | L | `types/socket-events.ts` is stale; regenerate from schemas or delete | open |
+| R32 | L | Exported but never called helpers; delete | open |
+| R33 | L | Dead CSS selectors | open |
+| R34 | L | Release workflow pushes with `GITHUB_TOKEN` (suppresses CI); other build/CI hygiene | open |
+| R35 | L | Compiled frontend is committed; decide keep (and check in CI) or build-only | open |
+| R36 | L | Minor convention breaks (plain `Error` in `sessionAuth.ts`, per-request admin login audit, …) | open |
+| R22 / P2-4 | L | Lua keys built outside `KEYS[]`; only matters for Redis Cluster (deferred) | deferred |
+| E1 | L | Full word pool persisted in the game blob and re-serialised on every op | open |
+| E2 | L | `getPlayerContext` parses full game state for every event (lazy getter half open) | partial |
+| D5 | L | Load tests never exercise the reveal/clue hot path (k6 rework) | partial |
+| D7 | L | `dev-bots.mjs` download has no stall timeout | open |
+| B15 | L | Dependabot does not cover the root `docker-compose.yml` | open |
+| P3-3 | L | Drop unused `pull-requests: write` from `release.yml` | open |
+| P3-4 | L | Dependency upkeep: majors still pending are `redis` 6, TypeScript 7, `dotenv` 18, `@anthropic-ai/sdk` 1.x (minor/patch done in #627) | open |
+
+## 3. Frontend quality (a11y, i18n, PWA)
+
+| Id | Sev | Item | Status |
+| -- | --- | ---- | ------ |
+| R24 | H | Modal overlays lack `role="dialog"`, `aria-modal`, `aria-labelledby` | open |
+| R25 | M | Board ARIA grid has no rows; 25 Tab stops | open |
+| R26 | M | Shortcuts overlay never takes focus; shortcuts fire underneath | open |
+| R27 | M | Server-error toasts and nickname validation are English in every locale | open |
+| C7 | M | `t()` English fallback dead for non-English users | open |
+| C9 | L | Bot persona names untranslatable in the add-bot picker | open |
+| R28 | L | PWA manifest/theme mismatch, no maskable icon, locale word lists not precached | open |
+| R29 | L | Event-bus "max 50" is a warning, hardcoded 9/8 card counts | open |
+
+## 4. Documentation drift
+
+CLAUDE.md was rewritten on 2026-12-05 and its share of R40, R41, R44, R45, R49, R52–R57
+is done. The remaining items are in the other docs.
+
+| Id | Item | Status |
+| -- | ---- | ------ |
+| R40–R51 | Cross-document contradictions (lock TTLs, clue 0/U semantics, working dir, "horizontal scaling", JWT, counts, roles, SECURITY.md limitations) outside CLAUDE.md | open |
+| R58–R60 | SERVER_SPEC.md payloads and REST list wrong; regenerate from `validators/` and emit sites | open |
+| R61–R70 | ARCHITECTURE, ADDING_A_FEATURE (teaches a `sessionId` leak), TESTING_GUIDE, DEPLOYMENT, BACKUP_AND_DR, WINDOWS_SETUP, SETUP_SCREEN_GUIDE/QUICKSTART, CONTRIBUTING, server/README, .env.example | open |
+| R71–R75 | Bot docs and FEATURE_ROADMAP drift | open |
+
+## 5. Multi-instance readiness (only before running more than one machine)
+
+| Id | Item | Status |
+| -- | ---- | ------ |
+| P2-1 | Redis-backed socket rate limiting | open |
+| P2-2 | Turn-timer liveness across instances (safety half shipped as A11) | partial |
+| P2-3 | Redis-back the bot controller guard, `botRoomCache`, advisor de-dup and connection tracker | open |
+| P2-5 | Enforce the one-machine rule in `fly.toml` or `deploy.yml` | open |
+
+## 6. Product ideas
+
+Prioritised in [REVIEW_2026-09.md §4.2](REVIEW_2026-09.md) and
+[FEATURE_ROADMAP.md](FEATURE_ROADMAP.md). Suggested first: I1 daily seeded puzzle + I2
+shareable result card, then I3 "why this clue" coaching and I4 adaptive teammate
+modelling, then I8 room deep links and I7 PWA install polish.
+
+## Done log
+
+| Date | Items | PR |
+| ---- | ----- | -- |
+| 2026-12-05 | Combined dependency/security bump (P3-4 minor/patch; 15 Dependabot PRs) | #627 |
+| 2026-12-05 | CLAUDE.md rewrite, this backlog, ledgers frozen | (this PR) |
