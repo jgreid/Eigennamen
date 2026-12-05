@@ -239,6 +239,7 @@ describe('Room Routes', () => {
             };
             mockRedisStorage.set(`room:${roomCode}`, JSON.stringify(roomData));
             mockRedisSets.set(`room:${roomCode}:players`, new Set(['player1', 'player2']));
+            mockRedisStorage.set(`room:${roomCode}:game`, JSON.stringify({ gameOver: false }));
 
             // Request can use any case - will be normalized
             const response = await request(app).get('/api/rooms/XYZ789').expect(200);
@@ -250,6 +251,36 @@ describe('Room Routes', () => {
             // Note: playerCount comes from playerService which needs mock data
             // The route uses playerService.getPlayersInRoom which reads from player:* keys
             expect(response.body.playerCount).toBeGreaterThanOrEqual(0);
+        });
+
+        // R8: the stored room.status was set to 'playing' on the first game and never
+        // written again, so idle rooms reported 'playing' forever. Status is now
+        // derived from the game key.
+        it.each([
+            ['finished', JSON.stringify({ gameOver: true })],
+            ['waiting', null],
+            ['waiting', '{not json'],
+        ])('reports %s from the game key regardless of the stored status', async (expected, game) => {
+            const roomCode = 'stat01';
+            mockRedisStorage.set(
+                `room:${roomCode}`,
+                JSON.stringify({
+                    code: roomCode,
+                    roomId: 'STAT01',
+                    status: 'playing',
+                    hostSessionId: 'host-1',
+                    settings: { teamNames: { red: 'Red', blue: 'Blue' }, allowSpectators: true },
+                })
+            );
+            if (game === null) {
+                mockRedisStorage.delete(`room:${roomCode}:game`);
+            } else {
+                mockRedisStorage.set(`room:${roomCode}:game`, game);
+            }
+
+            const response = await request(app).get('/api/rooms/STAT01').expect(200);
+
+            expect(response.body.room.status).toBe(expected);
         });
 
         it('should return 404 for non-existing room', async () => {

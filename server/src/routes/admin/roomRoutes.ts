@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { normalizeRoomCode } from '../../utils/sanitize';
 import { tryParseJSON } from '../../utils/parseJSON';
 import { audit } from '../../services/auditService';
+import { getRoomStatus } from '../../services/room/status';
 import { removePlayer, getPlayersInRoom, toPublicPlayers, derivePlayerId } from '../../services/playerService';
 import { SOCKET_EVENTS } from '../../config/constants';
 import * as roomService from '../../services/roomService';
@@ -128,10 +129,12 @@ router.get('/api/rooms', async (_req: Request, res: Response) => {
 
                     // Get player count
                     const playerKeys = await redis.sMembers(`room:${code}:players`);
+                    // Derived from the game, not the stored field, which never left 'playing' (R8).
+                    const status = await getRoomStatus(code, redis);
 
                     rooms.push({
                         code: room.code,
-                        status: room.status,
+                        status,
                         playerCount: playerKeys.length,
                         createdAt: room.createdAt,
                         settings: {
@@ -332,7 +335,7 @@ router.get('/api/rooms/:code/details', async (req: Request, res: Response): Prom
 
         res.json({
             code: room.code,
-            status: room.status,
+            status: await getRoomStatus(normalizedCode, redis),
             hostId: room.hostSessionId,
             players,
             settings: room.settings,
