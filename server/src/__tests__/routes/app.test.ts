@@ -93,6 +93,7 @@ jest.mock('../../utils/pubSubHealth', () => ({
 }));
 
 jest.mock('../../utils/timeout', () => ({
+    ...jest.requireActual('../../utils/timeout'),
     withTimeout: jest.fn((promise) => promise),
 }));
 

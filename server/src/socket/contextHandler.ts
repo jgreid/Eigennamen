@@ -9,6 +9,7 @@ import { getPlayerContext, syncSocketRooms } from './playerContext';
 import { createRateLimitedHandler } from './rateLimitHandler';
 import { validateInput } from '../middleware/validation';
 import { withTimeout, TIMEOUTS } from '../utils/timeout';
+import { GAME_HANDLER_TIMEOUT_MS } from '../utils/lockBudgets';
 
 export interface HandlerResult {
     player?: Player;
@@ -123,7 +124,7 @@ function createHostHandler<T = unknown>(
             requireHost: true,
         },
         (ctx, validated) => handler(toRoomContext(ctx), validated),
-        timeoutMs
+        timeoutMs ?? GAME_HANDLER_TIMEOUT_MS
     );
 }
 
@@ -144,7 +145,7 @@ function createGameHandler<T = unknown>(
             requireGame: true,
         },
         (ctx, validated) => handler(toGameContext(ctx), validated),
-        timeoutMs
+        timeoutMs ?? GAME_HANDLER_TIMEOUT_MS
     );
 }
 

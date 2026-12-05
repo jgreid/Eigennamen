@@ -24,6 +24,7 @@ import { createHostHandler, createRoomHandler, createGameHandler } from '../cont
 import { PlayerError, GameStateError, ValidationError, RoomError } from '../../errors/GameError';
 import { audit, AUDIT_EVENTS } from '../../utils/audit';
 import { withTimeout, TIMEOUTS } from '../../utils/timeout';
+import { GAME_ACTION_BUDGETS } from '../../utils/lockBudgets';
 import { getSocketFunctions } from '../socketFunctionProvider';
 import { safeEmitToRoom, safeEmitToPlayers } from '../safeEmit';
 import { saveCompletedGameHistory, handleMatchRoundFinalization } from './gameHandlerUtils';
@@ -134,7 +135,11 @@ function gameHandlers(io: Server, socket: GameSocket): void {
                     return { game, room, players };
                 })();
 
-                const { game, room, players } = await withTimeout(gameSetupPromise, TIMEOUTS.GAME_ACTION, 'game:start');
+                const { game, room, players } = await withTimeout(
+                    gameSetupPromise,
+                    GAME_ACTION_BUDGETS.START,
+                    'game:start'
+                );
 
                 // Include game mode in started event
                 const gameMode = room?.settings?.gameMode || 'match';
