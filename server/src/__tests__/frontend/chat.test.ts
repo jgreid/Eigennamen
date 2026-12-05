@@ -21,7 +21,25 @@ jest.mock('../../frontend/clientAccessor', () => ({
     isClientConnected: () => false,
 }));
 
-import { initChat, handleChatMessage, showChatPanel, hideChatPanel } from '../../frontend/chat';
+import {
+    initChat,
+    handleChatMessage as handleChatMessageImpl,
+    showChatPanel,
+    hideChatPanel,
+} from '../../frontend/chat';
+import type { ChatMessageData } from '../../frontend/multiplayerTypes';
+
+// Chat fixtures omit the fields handleChatMessage ignores (timestamp, sender playerId).
+type ChatFixture = Omit<ChatMessageData, 'timestamp' | 'from'> & {
+    timestamp?: number;
+    from: Omit<ChatMessageData['from'], 'playerId'> & { playerId?: string };
+};
+const handleChatMessage = (m: ChatFixture): void =>
+    handleChatMessageImpl({
+        timestamp: 0,
+        ...m,
+        from: m.from && { playerId: 'pid-test', ...m.from },
+    } as ChatMessageData);
 
 function setupChatDOM() {
     document.body.innerHTML = `
@@ -50,7 +68,7 @@ beforeEach(() => {
 describe('handleChatMessage', () => {
     test('renders a basic message', () => {
         handleChatMessage({
-            from: { nickname: 'Alice', team: 'red', role: 'clicker' },
+            from: { playerId: 'pid-test', nickname: 'Alice', team: 'red', role: 'clicker' },
             text: 'Hello everyone!',
         });
 
@@ -70,7 +88,7 @@ describe('handleChatMessage', () => {
 
     test('uses textContent for message safety (no XSS)', () => {
         handleChatMessage({
-            from: { nickname: 'Evil', team: null, role: null },
+            from: { nickname: 'Evil', team: null, role: 'spectator' },
             text: '<img src=x onerror=alert(1)>',
         });
 
@@ -81,7 +99,7 @@ describe('handleChatMessage', () => {
 
     test('adds team-only class and badge for team messages', () => {
         handleChatMessage({
-            from: { nickname: 'Bob', team: 'blue', role: 'clicker' },
+            from: { playerId: 'pid-test', nickname: 'Bob', team: 'blue', role: 'clicker' },
             text: 'Secret team message',
             teamOnly: true,
         });
@@ -95,7 +113,7 @@ describe('handleChatMessage', () => {
 
     test('adds spectator badge for spectator messages', () => {
         handleChatMessage({
-            from: { nickname: 'Viewer', team: null, role: 'spectator' },
+            from: { playerId: 'pid-test', nickname: 'Viewer', team: null, role: 'spectator' },
             text: 'Nice game!',
         });
 
@@ -105,7 +123,7 @@ describe('handleChatMessage', () => {
 
     test('handles missing sender nickname', () => {
         handleChatMessage({
-            from: { nickname: '', team: null, role: null },
+            from: { nickname: '', team: null, role: 'spectator' },
             text: 'Anonymous message',
         });
 
@@ -117,21 +135,21 @@ describe('handleChatMessage', () => {
 
     test('ignores messages with missing from or text', () => {
         const messages = document.getElementById('chat-messages')!;
-        handleChatMessage({ from: null as any, text: 'Test' });
+        handleChatMessage({ from: null as any, text: 'Test', timestamp: 0 });
         expect(messages.children.length).toBe(0);
 
-        handleChatMessage({ from: { nickname: 'A', team: null, role: null }, text: '' });
+        handleChatMessage({ from: { nickname: 'A', team: null, role: 'spectator' }, text: '', timestamp: 0 });
         expect(messages.children.length).toBe(0);
     });
 
     test('increments unread badge when chat is closed', () => {
         // Chat starts closed
         handleChatMessage({
-            from: { nickname: 'Alice', team: 'red', role: 'clicker' },
+            from: { playerId: 'pid-test', nickname: 'Alice', team: 'red', role: 'clicker' },
             text: 'Message 1',
         });
         handleChatMessage({
-            from: { nickname: 'Bob', team: 'blue', role: 'clicker' },
+            from: { playerId: 'pid-test', nickname: 'Bob', team: 'blue', role: 'clicker' },
             text: 'Message 2',
         });
 
@@ -143,7 +161,7 @@ describe('handleChatMessage', () => {
     test('caps unread badge at 99+', () => {
         for (let i = 0; i < 100; i++) {
             handleChatMessage({
-                from: { nickname: 'Spammer', team: null, role: null },
+                from: { nickname: 'Spammer', team: null, role: 'spectator' },
                 text: `Message ${i}`,
             });
         }
@@ -168,7 +186,7 @@ describe('hideChatPanel', () => {
 
         // Add some messages
         handleChatMessage({
-            from: { nickname: 'Test', team: null, role: null },
+            from: { nickname: 'Test', team: null, role: 'spectator' },
             text: 'test',
         });
 
@@ -208,7 +226,7 @@ describe('initChat', () => {
 
         // Receive messages while chat is closed
         handleChatMessage({
-            from: { nickname: 'Test', team: null, role: null },
+            from: { nickname: 'Test', team: null, role: 'spectator' },
             text: 'unread msg',
         });
 

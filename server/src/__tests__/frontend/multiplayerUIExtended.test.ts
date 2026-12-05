@@ -7,7 +7,7 @@
 
 const mockSetNickname = jest.fn();
 const mockCopyToClipboard = jest.fn();
-(globalThis as Record<string, unknown>).EigennamenClient = {
+(globalThis as unknown as Record<string, unknown>).EigennamenClient = {
     setNickname: mockSetNickname,
     player: { sessionId: 's1', nickname: 'OldName', isHost: false },
     getRoomCode: jest.fn(() => 'TEST'),

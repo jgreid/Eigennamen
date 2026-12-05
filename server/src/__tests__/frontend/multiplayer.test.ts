@@ -327,7 +327,15 @@ describe('multiplayer module', () => {
         test('stores player list', () => {
             setupMultiplayerDOM();
             const players = [
-                { sessionId: 's1', nickname: 'Alice', team: 'red', role: null, isHost: true, connected: true },
+                {
+                    sessionId: 's1',
+                    playerId: 'pid-s1',
+                    nickname: 'Alice',
+                    team: 'red' as const,
+                    role: null,
+                    isHost: true,
+                    connected: true,
+                },
             ];
             onMultiplayerJoined({ room: { code: 'R' }, players });
             expect(state.multiplayerPlayers).toEqual(players);
@@ -687,9 +695,10 @@ describe('multiplayer module', () => {
             const { syncLocalPlayerState } = require('../../frontend/multiplayerSync');
             const you = {
                 sessionId: 's1',
+                playerId: 'pid-s1',
                 nickname: 'Me',
-                team: 'red',
-                role: 'spymaster',
+                team: 'red' as const,
+                role: 'spymaster' as const,
                 isHost: false,
                 connected: true,
             };

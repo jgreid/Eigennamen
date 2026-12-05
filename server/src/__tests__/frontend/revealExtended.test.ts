@@ -37,14 +37,14 @@ jest.mock('../../frontend/roles', () => ({
 }));
 
 const mockRevealCard = jest.fn();
-const mockIsClientConnected = jest.fn(() => true);
+const mockIsClientConnected = jest.fn((..._args: unknown[]) => true);
 
 jest.mock('../../frontend/clientAccessor', () => ({
     getClient: () => null,
     isClientConnected: (...args: unknown[]) => mockIsClientConnected(...args),
 }));
 
-(globalThis as Record<string, unknown>).EigennamenClient = {
+(globalThis as unknown as Record<string, unknown>).EigennamenClient = {
     revealCard: mockRevealCard,
 };
 
@@ -100,7 +100,7 @@ beforeEach(() => {
     jest.clearAllMocks();
     mockIsClientConnected.mockReturnValue(true);
     document.body.innerHTML = '';
-    (globalThis as Record<string, unknown>).EigennamenClient = {
+    (globalThis as unknown as Record<string, unknown>).EigennamenClient = {
         revealCard: mockRevealCard,
     };
 });
@@ -133,7 +133,7 @@ describe('revealCard multiplayer path', () => {
         for (let i = 0; i < BOARD_SIZE; i++) {
             state.revealingCards.add(i);
             state.revealTimestamps.set(i, Date.now());
-            state.revealTimeouts.set(i, setTimeout(() => {}, 99999) as unknown as number);
+            state.revealTimeouts.set(i, setTimeout(() => {}, 99999) as unknown as ReturnType<typeof setTimeout>);
         }
         state.isRevealingCard = true;
 
@@ -150,7 +150,7 @@ describe('revealCard multiplayer path', () => {
         resetState();
         for (let i = 0; i < BOARD_SIZE; i++) {
             state.revealingCards.add(100 + i); // Fake indices to fill the set
-            state.revealTimeouts.set(100 + i, setTimeout(() => {}, 99999) as unknown as number);
+            state.revealTimeouts.set(100 + i, setTimeout(() => {}, 99999) as unknown as ReturnType<typeof setTimeout>);
             state.revealTimestamps.set(100 + i, Date.now());
         }
 
@@ -215,7 +215,7 @@ describe('revealCardFromServer', () => {
     });
 
     test('clears currentClue on turnEnded', () => {
-        state.gameState.currentClue = 'spy hint';
+        state.gameState.currentClue = { word: 'spy', number: 1, team: 'red' };
         revealCardFromServer(0, {
             type: 'red',
             turnEnded: true,
@@ -225,13 +225,13 @@ describe('revealCardFromServer', () => {
     });
 
     test('does not clear currentClue when turnEnded is false', () => {
-        state.gameState.currentClue = 'spy hint';
+        state.gameState.currentClue = { word: 'spy', number: 1, team: 'red' };
         revealCardFromServer(0, {
             type: 'red',
             turnEnded: false,
         });
 
-        expect(state.gameState.currentClue).toBe('spy hint');
+        expect(state.gameState.currentClue).toEqual({ word: 'spy', number: 1, team: 'red' });
     });
 
     test('tracks cardScore in state', () => {
@@ -289,7 +289,7 @@ describe('revealCardFromServer', () => {
         state.revealingCards.add(5);
         state.revealTimestamps.set(5, Date.now());
         const timeoutId = setTimeout(() => {}, 99999);
-        state.revealTimeouts.set(5, timeoutId as unknown as number);
+        state.revealTimeouts.set(5, timeoutId as unknown as ReturnType<typeof setTimeout>);
 
         revealCardFromServer(5, { type: 'red' });
 
@@ -376,7 +376,7 @@ describe('sweepStaleRevealingCards', () => {
         state.revealingCards.add(3);
         state.revealTimestamps.set(3, oldTime);
         const timeoutId = setTimeout(() => {}, 99999);
-        state.revealTimeouts.set(3, timeoutId as unknown as number);
+        state.revealTimeouts.set(3, timeoutId as unknown as ReturnType<typeof setTimeout>);
 
         sweepStaleRevealingCards();
 

@@ -7,14 +7,14 @@
 
 const mockSendMessage = jest.fn();
 const mockSendSpectatorChatFn = jest.fn();
-(globalThis as Record<string, unknown>).EigennamenClient = {
+(globalThis as unknown as Record<string, unknown>).EigennamenClient = {
     sendMessage: mockSendMessage,
-    player: { sessionId: 's1', role: 'player', team: 'red', nickname: 'Test' },
+    player: { sessionId: 's1', role: 'clicker', team: 'red', nickname: 'Test' },
 };
 
 jest.mock('../../frontend/clientAccessor', () => ({
     getClient: () => ({
-        player: (EigennamenClient as Record<string, unknown>).player,
+        player: (EigennamenClient as unknown as Record<string, unknown>).player,
     }),
     isClientConnected: jest.fn(() => true),
 }));
@@ -62,7 +62,15 @@ beforeEach(() => {
     setupChatDOM();
     jest.clearAllMocks();
     (isClientConnected as jest.Mock).mockReturnValue(true);
-    EigennamenClient.player = { sessionId: 's1', role: 'player', team: 'red', nickname: 'Test' };
+    EigennamenClient.player = {
+        sessionId: 's1',
+        playerId: 'pid-test',
+        isHost: false,
+        connected: true,
+        role: 'clicker',
+        team: 'red',
+        nickname: 'Test',
+    };
 });
 
 // Note: sendChatMessage is internal (not exported) and driven through initChat's event listeners.
@@ -71,7 +79,15 @@ beforeEach(() => {
 
 describe('updateChatForRole', () => {
     test('hides team-only checkbox for spectators', () => {
-        EigennamenClient.player = { sessionId: 's1', role: 'spectator', team: null, nickname: 'Spec' };
+        EigennamenClient.player = {
+            playerId: 'pid-test',
+            isHost: false,
+            connected: true,
+            sessionId: 's1',
+            role: 'spectator',
+            team: null,
+            nickname: 'Spec',
+        };
 
         updateChatForRole();
 
@@ -80,7 +96,15 @@ describe('updateChatForRole', () => {
     });
 
     test('shows team-only checkbox for team members', () => {
-        EigennamenClient.player = { sessionId: 's1', role: 'clicker', team: 'red', nickname: 'P1' };
+        EigennamenClient.player = {
+            playerId: 'pid-test',
+            isHost: false,
+            connected: true,
+            sessionId: 's1',
+            role: 'clicker',
+            team: 'red',
+            nickname: 'P1',
+        };
 
         updateChatForRole();
 
@@ -89,7 +113,15 @@ describe('updateChatForRole', () => {
     });
 
     test('sets spectator placeholder for spectators', () => {
-        EigennamenClient.player = { sessionId: 's1', role: 'spectator', team: null, nickname: 'Spec' };
+        EigennamenClient.player = {
+            playerId: 'pid-test',
+            isHost: false,
+            connected: true,
+            sessionId: 's1',
+            role: 'spectator',
+            team: null,
+            nickname: 'Spec',
+        };
 
         updateChatForRole();
 
@@ -98,7 +130,15 @@ describe('updateChatForRole', () => {
     });
 
     test('sets normal placeholder for team members', () => {
-        EigennamenClient.player = { sessionId: 's1', role: 'player', team: 'red', nickname: 'P1' };
+        EigennamenClient.player = {
+            sessionId: 's1',
+            playerId: 'pid-p1',
+            isHost: false,
+            connected: true,
+            role: 'clicker',
+            team: 'red',
+            nickname: 'P1',
+        };
 
         updateChatForRole();
 

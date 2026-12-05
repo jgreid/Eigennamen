@@ -10,10 +10,10 @@ type ListenerMap = Record<string, ((...args: unknown[]) => void)[]>;
 
 const mockListeners: ListenerMap = {};
 const mockRequestResync = jest.fn().mockResolvedValue({});
-const mockGetRoomCode = jest.fn(() => 'TEST');
+const mockGetRoomCode = jest.fn((..._args: unknown[]) => 'TEST');
 const mockUpdateSettings = jest.fn();
 
-(globalThis as Record<string, unknown>).EigennamenClient = {
+(globalThis as unknown as Record<string, unknown>).EigennamenClient = {
     on: jest.fn((event: string, handler: (...args: unknown[]) => void) => {
         if (!mockListeners[event]) mockListeners[event] = [];
         mockListeners[event].push(handler);
@@ -148,15 +148,15 @@ beforeEach(() => {
     Object.keys(mockListeners).forEach((key) => delete mockListeners[key]);
 
     // Reset state
-    (state as Record<string, unknown>).isHost = false;
-    (state as Record<string, unknown>).resyncInProgress = false;
-    (state as Record<string, unknown>).isMultiplayerMode = true;
-    (state as Record<string, unknown>).multiplayerPlayers = [
+    (state as unknown as Record<string, unknown>).isHost = false;
+    (state as unknown as Record<string, unknown>).resyncInProgress = false;
+    (state as unknown as Record<string, unknown>).isMultiplayerMode = true;
+    (state as unknown as Record<string, unknown>).multiplayerPlayers = [
         { playerId: 's1', nickname: 'Me', isHost: false },
         { playerId: 's2', nickname: 'Other', isHost: true },
     ];
 
-    (globalThis as Record<string, unknown>).EigennamenClient = {
+    (globalThis as unknown as Record<string, unknown>).EigennamenClient = {
         on: jest.fn((event: string, handler: (...args: unknown[]) => void) => {
             if (!mockListeners[event]) mockListeners[event] = [];
             mockListeners[event].push(handler);
@@ -203,7 +203,7 @@ describe('hostChanged', () => {
     });
 
     test('skips processing during resync', () => {
-        (state as Record<string, unknown>).resyncInProgress = true;
+        (state as unknown as Record<string, unknown>).resyncInProgress = true;
         emit('hostChanged', { newHostPlayerId: 's1' });
         expect(updateRoomSettingsNavVisibility).not.toHaveBeenCalled();
     });
@@ -270,7 +270,7 @@ describe('disconnected', () => {
     });
 
     test('does not show overlay when not in multiplayer mode', () => {
-        (state as Record<string, unknown>).isMultiplayerMode = false;
+        (state as unknown as Record<string, unknown>).isMultiplayerMode = false;
         emit('disconnected', {});
         expect(showReconnectionOverlay).not.toHaveBeenCalled();
     });
@@ -300,7 +300,7 @@ describe('playerKicked', () => {
     });
 
     test('skips during resync', () => {
-        (state as Record<string, unknown>).resyncInProgress = true;
+        (state as unknown as Record<string, unknown>).resyncInProgress = true;
         emit('playerKicked', { playerId: 's2', nickname: 'Other' });
         expect(updateControls).not.toHaveBeenCalled();
     });
@@ -424,7 +424,7 @@ describe('roomResynced', () => {
 
         // Set up Maps with entries
         state.revealingCards = new Set([1, 2]);
-        state.revealTimeouts = new Map([[1, setTimeout(() => {}, 999) as unknown as number]]);
+        state.revealTimeouts = new Map([[1, setTimeout(() => {}, 999) as unknown as ReturnType<typeof setTimeout>]]);
         state.revealTimestamps = new Map([[1, Date.now()]]);
 
         emit('roomResynced', { players: [], room: null, game: null });

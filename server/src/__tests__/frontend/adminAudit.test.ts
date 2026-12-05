@@ -59,7 +59,7 @@ describe('Admin dashboard audit log (F3)', () => {
         const bodyMatch = html.match(/<body[^>]*>([\s\S]*)<\/body>/i);
         document.body.innerHTML = bodyMatch ? bodyMatch[1] : '';
 
-        (global as Record<string, unknown>).fetch = jest.fn(mockFetch);
+        (global as unknown as Record<string, unknown>).fetch = jest.fn(mockFetch);
         // Neutralize the 10s auto-refresh interval so the test doesn't leave a timer.
         jest.spyOn(global, 'setInterval').mockReturnValue(0 as unknown as NodeJS.Timeout);
         // fetchStats/fetchRooms touch stat/health widgets that are orthogonal to the

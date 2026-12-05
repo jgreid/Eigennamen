@@ -33,6 +33,7 @@ function createMockHost(overrides: Partial<ConnectionHost> = {}): ConnectionHost
     return {
         socket: null,
         sessionId: null,
+        sessionToken: null,
         roomCode: 'TEST',
         player: null,
         connected: false,
@@ -153,52 +154,52 @@ describe('cleanupSocketListeners', () => {
 });
 
 describe('isSocketIOAvailable', () => {
-    const originalIo = (globalThis as Record<string, unknown>).io;
+    const originalIo = (globalThis as unknown as Record<string, unknown>).io;
 
     afterEach(() => {
         if (originalIo !== undefined) {
-            (globalThis as Record<string, unknown>).io = originalIo;
+            (globalThis as unknown as Record<string, unknown>).io = originalIo;
         } else {
-            delete (globalThis as Record<string, unknown>).io;
+            delete (globalThis as unknown as Record<string, unknown>).io;
         }
     });
 
     test('returns false when io is not defined', () => {
-        delete (globalThis as Record<string, unknown>).io;
+        delete (globalThis as unknown as Record<string, unknown>).io;
         expect(isSocketIOAvailable()).toBe(false);
     });
 
     test('returns false when io is not a function', () => {
-        (globalThis as Record<string, unknown>).io = 'not a function';
+        (globalThis as unknown as Record<string, unknown>).io = 'not a function';
         expect(isSocketIOAvailable()).toBe(false);
     });
 
     test('returns true when io is a function with Manager', () => {
         const mockIo = Object.assign(jest.fn(), { Manager: jest.fn() });
-        (globalThis as Record<string, unknown>).io = mockIo;
+        (globalThis as unknown as Record<string, unknown>).io = mockIo;
         expect(isSocketIOAvailable()).toBe(true);
     });
 });
 
 describe('loadSocketIO', () => {
-    const originalIo = (globalThis as Record<string, unknown>).io;
+    const originalIo = (globalThis as unknown as Record<string, unknown>).io;
 
     afterEach(() => {
         if (originalIo !== undefined) {
-            (globalThis as Record<string, unknown>).io = originalIo;
+            (globalThis as unknown as Record<string, unknown>).io = originalIo;
         } else {
-            delete (globalThis as Record<string, unknown>).io;
+            delete (globalThis as unknown as Record<string, unknown>).io;
         }
     });
 
     test('resolves immediately when io is already available', async () => {
         const mockIo = Object.assign(jest.fn(), { Manager: jest.fn() });
-        (globalThis as Record<string, unknown>).io = mockIo;
+        (globalThis as unknown as Record<string, unknown>).io = mockIo;
         await expect(loadSocketIO()).resolves.toBeUndefined();
     });
 
     test('creates a script tag when io is not available', () => {
-        delete (globalThis as Record<string, unknown>).io;
+        delete (globalThis as unknown as Record<string, unknown>).io;
         // loadSocketIO creates a script element; we just verify it does not throw
         const promise = loadSocketIO();
 

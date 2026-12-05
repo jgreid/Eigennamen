@@ -9,7 +9,7 @@
 const mockSetTeam = jest.fn();
 const mockSetRole = jest.fn();
 const mockSetTeamRole = jest.fn();
-(globalThis as Record<string, unknown>).EigennamenClient = {
+(globalThis as unknown as Record<string, unknown>).EigennamenClient = {
     setTeam: mockSetTeam,
     setRole: mockSetRole,
     setTeamRole: mockSetTeamRole,

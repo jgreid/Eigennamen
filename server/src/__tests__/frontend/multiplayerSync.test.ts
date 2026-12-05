@@ -69,7 +69,6 @@ jest.mock('../../frontend/state', () => ({
             timerDisplay: null,
             timerValue: null,
         },
-        clickerTeam: null,
     },
 }));
 jest.mock('../../frontend/board', () => ({
@@ -172,7 +171,7 @@ function resetMockedState(): void {
     state.playerTeam = null;
     state.spymasterTeam = null;
     state.clickerTeam = null;
-    state.gameState = {
+    (state as { gameState: unknown }).gameState = {
         words: [],
         types: [],
         revealed: [],
@@ -192,7 +191,7 @@ function resetMockedState(): void {
         timerTokens: 0,
         greenFound: 0,
         greenTotal: 0,
-    } as typeof state.gameState;
+    };
     state.gameMode = 'match';
     state.teamNames = { red: 'Red', blue: 'Blue' };
 }
@@ -296,9 +295,33 @@ describe('multiplayerSync', () => {
 
             const data: ReconnectionData = {
                 players: [
-                    { sessionId: 'p1', nickname: 'Alice', team: null, role: null, isHost: true, connected: true },
-                    { sessionId: 'p2', nickname: 'Bob', team: null, role: null, isHost: false, connected: true },
-                    { sessionId: 'p3', nickname: 'Carol', team: null, role: null, isHost: false, connected: true },
+                    {
+                        playerId: 'pid-test',
+                        sessionId: 'p1',
+                        nickname: 'Alice',
+                        team: null,
+                        role: null,
+                        isHost: true,
+                        connected: true,
+                    },
+                    {
+                        playerId: 'pid-test',
+                        sessionId: 'p2',
+                        nickname: 'Bob',
+                        team: null,
+                        role: null,
+                        isHost: false,
+                        connected: true,
+                    },
+                    {
+                        playerId: 'pid-test',
+                        sessionId: 'p3',
+                        nickname: 'Carol',
+                        team: null,
+                        role: null,
+                        isHost: false,
+                        connected: true,
+                    },
                 ],
             };
 
@@ -313,8 +336,24 @@ describe('multiplayerSync', () => {
 
             const data: ReconnectionData = {
                 players: [
-                    { sessionId: 'p1', nickname: 'Alice', team: null, role: null, isHost: true, connected: true },
-                    { sessionId: 'p2', nickname: 'Bob', team: null, role: null, isHost: false, connected: true },
+                    {
+                        playerId: 'pid-test',
+                        sessionId: 'p1',
+                        nickname: 'Alice',
+                        team: null,
+                        role: null,
+                        isHost: true,
+                        connected: true,
+                    },
+                    {
+                        playerId: 'pid-test',
+                        sessionId: 'p2',
+                        nickname: 'Bob',
+                        team: null,
+                        role: null,
+                        isHost: false,
+                        connected: true,
+                    },
                 ],
             };
 
@@ -331,7 +370,15 @@ describe('multiplayerSync', () => {
 
             const data: ReconnectionData = {
                 players: [
-                    { sessionId: 'p1', nickname: 'Alice', team: null, role: null, isHost: true, connected: true },
+                    {
+                        playerId: 'pid-test',
+                        sessionId: 'p1',
+                        nickname: 'Alice',
+                        team: null,
+                        role: null,
+                        isHost: true,
+                        connected: true,
+                    },
                 ],
             };
 
@@ -359,7 +406,15 @@ describe('multiplayerSync', () => {
                     words: ['APPLE'],
                 },
                 players: [
-                    { sessionId: 'p1', nickname: 'Alice', team: null, role: null, isHost: true, connected: true },
+                    {
+                        playerId: 'pid-test',
+                        sessionId: 'p1',
+                        nickname: 'Alice',
+                        team: null,
+                        role: null,
+                        isHost: true,
+                        connected: true,
+                    },
                 ],
             };
 
@@ -379,8 +434,8 @@ describe('multiplayerSync', () => {
     describe('resetMultiplayerState', () => {
         it('clears reveal timeouts', () => {
             const clearTimeoutSpy = jest.spyOn(global, 'clearTimeout');
-            const timeout1 = setTimeout(() => {}, 1000) as unknown as number;
-            const timeout2 = setTimeout(() => {}, 2000) as unknown as number;
+            const timeout1 = setTimeout(() => {}, 1000) as unknown as ReturnType<typeof setTimeout>;
+            const timeout2 = setTimeout(() => {}, 2000) as unknown as ReturnType<typeof setTimeout>;
             state.revealTimeouts.set(0, timeout1);
             state.revealTimeouts.set(1, timeout2);
 
@@ -465,6 +520,7 @@ describe('multiplayerSync', () => {
     describe('syncLocalPlayerState', () => {
         it('calls setPlayerRole with the player role and team', () => {
             const player: ServerPlayerData = {
+                playerId: 'pid-test',
                 sessionId: 'p1',
                 nickname: 'Alice',
                 team: 'red',
@@ -483,16 +539,17 @@ describe('multiplayerSync', () => {
         it('calls setPlayerRole with null team', () => {
             const player: ServerPlayerData = {
                 sessionId: 'p1',
+                playerId: 'pid-p1',
                 nickname: 'Bob',
                 team: null,
-                role: 'guesser',
+                role: 'clicker',
                 isHost: false,
                 connected: true,
             };
 
             syncLocalPlayerState(player);
 
-            expect(setPlayerRole).toHaveBeenCalledWith('guesser', null);
+            expect(setPlayerRole).toHaveBeenCalledWith('clicker', null);
         });
 
         it('handles null player gracefully (no-op)', () => {

@@ -49,7 +49,7 @@ function resetState(): void {
     state.clickerTeam = null;
     state.playerTeam = null;
     state.roleChange = { phase: 'idle' };
-    state.gameState = {
+    (state as { gameState: unknown }).gameState = {
         words: [],
         types: [],
         revealed: [],

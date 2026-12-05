@@ -7,7 +7,7 @@
 
 const mockForfeit = jest.fn();
 const mockUpdateSettings = jest.fn();
-(globalThis as Record<string, unknown>).EigennamenClient = {
+(globalThis as unknown as Record<string, unknown>).EigennamenClient = {
     player: { sessionId: 's1', nickname: 'Host', isHost: true },
     forfeit: mockForfeit,
     updateSettings: mockUpdateSettings,
@@ -31,10 +31,10 @@ jest.mock('../../frontend/i18n', () => ({
     t: (key: string) => key,
 }));
 
-const mockGetClient = jest.fn(() => ({
+const mockGetClient = jest.fn((..._args: unknown[]) => ({
     player: { sessionId: 's1', nickname: 'Host', isHost: true },
 }));
-const mockIsClientConnected = jest.fn(() => true);
+const mockIsClientConnected = jest.fn((..._args: unknown[]) => true);
 jest.mock('../../frontend/clientAccessor', () => ({
     getClient: (...args: unknown[]) => mockGetClient(...args),
     isClientConnected: (...args: unknown[]) => mockIsClientConnected(...args),
@@ -69,14 +69,14 @@ function setupDOM() {
 beforeEach(() => {
     jest.clearAllMocks();
     setupDOM();
-    (state as Record<string, unknown>).isMultiplayerMode = true;
-    (state as Record<string, unknown>).gameMode = 'classic';
-    (state.gameState as Record<string, unknown>).gameOver = false;
+    (state as unknown as Record<string, unknown>).isMultiplayerMode = true;
+    (state as unknown as Record<string, unknown>).gameMode = 'classic';
+    (state.gameState as unknown as Record<string, unknown>).gameOver = false;
     mockGetClient.mockReturnValue({
         player: { sessionId: 's1', nickname: 'Host', isHost: true },
     });
     mockIsClientConnected.mockReturnValue(true);
-    (globalThis as Record<string, unknown>).EigennamenClient = {
+    (globalThis as unknown as Record<string, unknown>).EigennamenClient = {
         player: { sessionId: 's1', nickname: 'Host', isHost: true },
         forfeit: mockForfeit,
         updateSettings: mockUpdateSettings,
@@ -91,7 +91,7 @@ describe('updateRoomSettingsNavVisibility', () => {
     });
 
     test('hides game mode section when not multiplayer', () => {
-        (state as Record<string, unknown>).isMultiplayerMode = false;
+        (state as unknown as Record<string, unknown>).isMultiplayerMode = false;
         updateRoomSettingsNavVisibility();
         const section = document.getElementById('settings-game-mode-section');
         expect(section!.hidden).toBe(true);
@@ -99,7 +99,7 @@ describe('updateRoomSettingsNavVisibility', () => {
 
     test('hides game mode section when not host', () => {
         mockGetClient.mockReturnValue({
-            player: { sessionId: 's1', isHost: false },
+            player: { nickname: 'Test', sessionId: 's1', isHost: false },
         });
         updateRoomSettingsNavVisibility();
         const section = document.getElementById('settings-game-mode-section');
@@ -161,7 +161,7 @@ describe('confirmForfeit', () => {
     });
 
     test('shows toast when not multiplayer', () => {
-        (state as Record<string, unknown>).isMultiplayerMode = false;
+        (state as unknown as Record<string, unknown>).isMultiplayerMode = false;
         confirmForfeit();
         expect(showToast).toHaveBeenCalledWith('forfeit.multiplayerOnly', 'warning');
         expect(openModal).not.toHaveBeenCalled();
@@ -174,7 +174,7 @@ describe('confirmForfeit', () => {
     });
 
     test('shows toast when not host', () => {
-        (globalThis as Record<string, unknown>).EigennamenClient = {
+        (globalThis as unknown as Record<string, unknown>).EigennamenClient = {
             player: { sessionId: 's1', isHost: false },
             forfeit: mockForfeit,
         };
@@ -183,7 +183,7 @@ describe('confirmForfeit', () => {
     });
 
     test('shows toast when game is already over', () => {
-        (state.gameState as Record<string, unknown>).gameOver = true;
+        (state.gameState as unknown as Record<string, unknown>).gameOver = true;
         confirmForfeit();
         expect(showToast).toHaveBeenCalledWith('forfeit.gameAlreadyOver', 'info');
     });
@@ -203,7 +203,7 @@ describe('forfeitGame', () => {
     });
 
     test('does not forfeit when not multiplayer', () => {
-        (state as Record<string, unknown>).isMultiplayerMode = false;
+        (state as unknown as Record<string, unknown>).isMultiplayerMode = false;
         forfeitGame('red');
         expect(mockForfeit).not.toHaveBeenCalled();
     });
@@ -215,7 +215,7 @@ describe('forfeitGame', () => {
     });
 
     test('shows toast when not host', () => {
-        (globalThis as Record<string, unknown>).EigennamenClient = {
+        (globalThis as unknown as Record<string, unknown>).EigennamenClient = {
             player: { sessionId: 's1', isHost: false },
             forfeit: mockForfeit,
         };
@@ -225,7 +225,7 @@ describe('forfeitGame', () => {
     });
 
     test('does not forfeit when game over', () => {
-        (state.gameState as Record<string, unknown>).gameOver = true;
+        (state.gameState as unknown as Record<string, unknown>).gameOver = true;
         forfeitGame('blue');
         expect(mockForfeit).not.toHaveBeenCalled();
     });
@@ -239,14 +239,14 @@ describe('updateForfeitButton', () => {
     });
 
     test('hides forfeit section when game over', () => {
-        (state.gameState as Record<string, unknown>).gameOver = true;
+        (state.gameState as unknown as Record<string, unknown>).gameOver = true;
         updateForfeitButton();
         const section = document.getElementById('settings-forfeit-section');
         expect(section!.hidden).toBe(true);
     });
 
     test('hides forfeit section when not multiplayer', () => {
-        (state as Record<string, unknown>).isMultiplayerMode = false;
+        (state as unknown as Record<string, unknown>).isMultiplayerMode = false;
         updateForfeitButton();
         const section = document.getElementById('settings-forfeit-section');
         expect(section!.hidden).toBe(true);
@@ -254,7 +254,7 @@ describe('updateForfeitButton', () => {
 
     test('hides forfeit section when not host', () => {
         mockGetClient.mockReturnValue({
-            player: { sessionId: 's1', isHost: false },
+            player: { nickname: 'Test', sessionId: 's1', isHost: false },
         });
         updateForfeitButton();
         const section = document.getElementById('settings-forfeit-section');

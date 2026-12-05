@@ -75,14 +75,14 @@ beforeEach(() => {
     jest.clearAllMocks();
     setBody();
     state.isMultiplayerMode = true;
-    state.gameState = { id: 'g1', gameOver: true };
+    (state as { gameState: unknown }).gameState = { id: 'g1', gameOver: true };
     state.gameMode = 'classic';
     state.currentReplayData = null;
 });
 
 describe('openRecap', () => {
     test('fetches the replay, renders the recap, and opens the modal', async () => {
-        (globalThis as Record<string, unknown>).fetch = jest.fn(() =>
+        (globalThis as unknown as Record<string, unknown>).fetch = jest.fn(() =>
             Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ replay: sampleReplay }) })
         );
 
@@ -110,7 +110,7 @@ describe('openRecap', () => {
     });
 
     test('sends the X-Session-Id header the replay route requires for room membership', async () => {
-        (globalThis as Record<string, unknown>).fetch = jest.fn(() =>
+        (globalThis as unknown as Record<string, unknown>).fetch = jest.fn(() =>
             Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ replay: sampleReplay }) })
         );
 
@@ -125,7 +125,7 @@ describe('openRecap', () => {
     });
 
     test('tags each clue block with an efficiency badge reflecting its outcome', async () => {
-        (globalThis as Record<string, unknown>).fetch = jest.fn(() =>
+        (globalThis as unknown as Record<string, unknown>).fetch = jest.fn(() =>
             Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ replay: sampleReplay }) })
         );
 
@@ -142,7 +142,7 @@ describe('openRecap', () => {
     });
 
     test('surfaces the best and worst clue by efficiency', async () => {
-        (globalThis as Record<string, unknown>).fetch = jest.fn(() =>
+        (globalThis as unknown as Record<string, unknown>).fetch = jest.fn(() =>
             Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ replay: sampleReplay }) })
         );
 
@@ -166,7 +166,7 @@ describe('openRecap', () => {
                 { type: 'reveal', data: { team: 'red', word: 'CAT', type: 'red' } },
             ],
         };
-        (globalThis as Record<string, unknown>).fetch = jest.fn(() =>
+        (globalThis as unknown as Record<string, unknown>).fetch = jest.fn(() =>
             Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ replay: oneClue }) })
         );
 
@@ -176,7 +176,7 @@ describe('openRecap', () => {
     });
 
     test('renders the "Played with <name>" provenance line when present', async () => {
-        (globalThis as Record<string, unknown>).fetch = jest.fn(() =>
+        (globalThis as unknown as Record<string, unknown>).fetch = jest.fn(() =>
             Promise.resolve({
                 ok: true,
                 status: 200,
@@ -193,7 +193,7 @@ describe('openRecap', () => {
     });
 
     test('omits the provenance line when no saved list was used', async () => {
-        (globalThis as Record<string, unknown>).fetch = jest.fn(() =>
+        (globalThis as unknown as Record<string, unknown>).fetch = jest.fn(() =>
             Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ replay: sampleReplay }) })
         );
 
@@ -204,7 +204,7 @@ describe('openRecap', () => {
 
     test('renders round-by-round progression in match mode', async () => {
         state.gameMode = 'match';
-        state.gameState = {
+        (state as { gameState: unknown }).gameState = {
             id: 'g1',
             gameOver: true,
             roundHistory: [
@@ -234,7 +234,7 @@ describe('openRecap', () => {
             matchOver: true,
             matchWinner: 'blue',
         };
-        (globalThis as Record<string, unknown>).fetch = jest.fn(() =>
+        (globalThis as unknown as Record<string, unknown>).fetch = jest.fn(() =>
             Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ replay: sampleReplay }) })
         );
 
@@ -255,8 +255,8 @@ describe('openRecap', () => {
 
     test('omits the progression section outside match mode', async () => {
         state.gameMode = 'classic';
-        state.gameState = { id: 'g1', gameOver: true };
-        (globalThis as Record<string, unknown>).fetch = jest.fn(() =>
+        (state as { gameState: unknown }).gameState = { id: 'g1', gameOver: true };
+        (globalThis as unknown as Record<string, unknown>).fetch = jest.fn(() =>
             Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ replay: sampleReplay }) })
         );
 
@@ -266,8 +266,8 @@ describe('openRecap', () => {
     });
 
     test('warns and does not fetch when there is no game id', async () => {
-        state.gameState = { gameOver: true };
-        (globalThis as Record<string, unknown>).fetch = jest.fn();
+        (state as { gameState: unknown }).gameState = { gameOver: true };
+        (globalThis as unknown as Record<string, unknown>).fetch = jest.fn();
 
         await openRecap();
 
@@ -277,7 +277,7 @@ describe('openRecap', () => {
     });
 
     test('warns when the replay is not found', async () => {
-        (globalThis as Record<string, unknown>).fetch = jest.fn(() =>
+        (globalThis as unknown as Record<string, unknown>).fetch = jest.fn(() =>
             Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({}) })
         );
 
@@ -295,7 +295,7 @@ describe('updateRecapButton', () => {
     });
 
     test('hidden while a game is still in progress', () => {
-        state.gameState = { id: 'g1', gameOver: false };
+        (state as { gameState: unknown }).gameState = { id: 'g1', gameOver: false };
         updateRecapButton();
         expect(document.getElementById('btn-view-recap')?.hidden).toBe(true);
     });

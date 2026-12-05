@@ -270,6 +270,8 @@ describe('canClickCards()', () => {
         state.clickerTeam = null;
         state.multiplayerPlayers = [
             {
+                playerId: 'pid-test',
+                isHost: false,
                 sessionId: 'p1',
                 nickname: 'Player1',
                 team: 'red',
@@ -287,6 +289,8 @@ describe('canClickCards()', () => {
         state.clickerTeam = null; // This player is not the clicker
         state.multiplayerPlayers = [
             {
+                playerId: 'pid-test',
+                isHost: false,
                 sessionId: 'p1',
                 nickname: 'Player1',
                 team: 'red',
@@ -304,6 +308,8 @@ describe('canClickCards()', () => {
         state.clickerTeam = null;
         state.multiplayerPlayers = [
             {
+                playerId: 'pid-test',
+                isHost: false,
                 sessionId: 'p1',
                 nickname: 'Player1',
                 team: 'red',
@@ -330,6 +336,8 @@ describe('canClickCards()', () => {
         state.gameState.currentTurn = 'red';
         state.multiplayerPlayers = [
             {
+                playerId: 'pid-test',
+                isHost: false,
                 sessionId: 'other',
                 nickname: 'Other',
                 team: 'red',
@@ -384,7 +392,15 @@ describe('canClickCards()', () => {
         state.clickerTeam = null;
         state.gameState.currentTurn = 'red';
         state.multiplayerPlayers = [
-            { sessionId: 'p1', nickname: 'Player1', team: 'red', role: 'clicker', connected: false },
+            {
+                playerId: 'pid-test',
+                isHost: false,
+                sessionId: 'p1',
+                nickname: 'Player1',
+                team: 'red',
+                role: 'clicker',
+                connected: false,
+            },
         ];
         expect(canClickCards()).toBe(false);
     });

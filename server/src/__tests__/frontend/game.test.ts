@@ -1581,7 +1581,7 @@ describe('multiplayer disconnect guards (A3)', () => {
         state.gameState.types = new Array(BOARD_SIZE).fill('neutral');
         state.gameState.revealed = new Array(BOARD_SIZE).fill(false);
         state.gameState.currentTurn = 'red';
-        state.gameState.currentClue = { word: 'CLUE', number: 2 };
+        state.gameState.currentClue = { team: 'red', word: 'CLUE', number: 2 };
         // Be the current-turn clicker so the reveal/endTurn role guards pass and
         // execution actually reaches the disconnect guard under test.
         state.clickerTeam = 'red';

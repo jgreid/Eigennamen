@@ -11,7 +11,7 @@
  */
 
 const mockUpdateSettings = jest.fn();
-(globalThis as Record<string, unknown>).EigennamenClient = {
+(globalThis as unknown as Record<string, unknown>).EigennamenClient = {
     updateSettings: mockUpdateSettings,
 };
 
@@ -24,7 +24,7 @@ jest.mock('../../frontend/ui', () => ({
     showToast: mockShowToast,
 }));
 
-const mockSafeSetItem = jest.fn(() => true);
+const mockSafeSetItem = jest.fn((..._args: unknown[]) => true);
 const mockSafeGetItem = jest.fn((_key: string, fallback?: string) => {
     try {
         return localStorage.getItem(_key) ?? fallback ?? null;
@@ -100,7 +100,7 @@ beforeEach(() => {
     state.activeWords = [];
     state.wordSource = 'default';
     state.wordListMode = 'combined';
-    (state as Record<string, unknown>).isMultiplayerMode = false;
+    (state as unknown as Record<string, unknown>).isMultiplayerMode = false;
     document.body.innerHTML = '';
     localStorage.clear();
     mockSafeSetItem.mockReturnValue(true);
@@ -108,7 +108,7 @@ beforeEach(() => {
 
 describe('saveSettings in multiplayer mode', () => {
     test('sends team names to server when multiplayer and connected', () => {
-        (state as Record<string, unknown>).isMultiplayerMode = true;
+        (state as unknown as Record<string, unknown>).isMultiplayerMode = true;
         setupSaveDOM('Fire', 'Ice', 'default', '');
         saveSettings();
 
@@ -118,7 +118,7 @@ describe('saveSettings in multiplayer mode', () => {
     });
 
     test('does not send to server when not multiplayer', () => {
-        (state as Record<string, unknown>).isMultiplayerMode = false;
+        (state as unknown as Record<string, unknown>).isMultiplayerMode = false;
         setupSaveDOM('Fire', 'Ice', 'default', '');
         saveSettings();
 

@@ -423,7 +423,15 @@ describe('updateControls (multiplayer scenarios)', () => {
         state.clickerTeam = null;
         state.gameState.currentTurn = 'red';
         state.multiplayerPlayers = [
-            { sessionId: 'p1', nickname: 'Player1', team: 'red', role: 'clicker', connected: false },
+            {
+                playerId: 'pid-test',
+                isHost: false,
+                sessionId: 'p1',
+                nickname: 'Player1',
+                team: 'red',
+                role: 'clicker',
+                connected: false,
+            },
         ];
         updateControls();
 
@@ -438,7 +446,15 @@ describe('updateControls (multiplayer scenarios)', () => {
         state.clickerTeam = null;
         state.gameState.currentTurn = 'red';
         state.multiplayerPlayers = [
-            { sessionId: 'p1', nickname: 'Player1', team: 'red', role: 'clicker', connected: true },
+            {
+                playerId: 'pid-test',
+                isHost: false,
+                sessionId: 'p1',
+                nickname: 'Player1',
+                team: 'red',
+                role: 'clicker',
+                connected: true,
+            },
         ];
         updateControls();
 
@@ -452,7 +468,15 @@ describe('updateControls (multiplayer scenarios)', () => {
         state.clickerTeam = null;
         state.gameState.currentTurn = 'red';
         state.multiplayerPlayers = [
-            { sessionId: 'p1', nickname: 'Player1', team: 'red', role: 'clicker', connected: true },
+            {
+                playerId: 'pid-test',
+                isHost: false,
+                sessionId: 'p1',
+                nickname: 'Player1',
+                team: 'red',
+                role: 'clicker',
+                connected: true,
+            },
         ];
         updateControls();
 
@@ -476,7 +500,15 @@ describe('updateControls (multiplayer scenarios)', () => {
         state.clickerTeam = null;
         state.gameState.currentTurn = 'red';
         state.multiplayerPlayers = [
-            { sessionId: 'p1', nickname: 'Player1', team: 'red', role: 'clicker', connected: false },
+            {
+                playerId: 'pid-test',
+                isHost: false,
+                sessionId: 'p1',
+                nickname: 'Player1',
+                team: 'red',
+                role: 'clicker',
+                connected: false,
+            },
         ];
         updateControls();
 
@@ -491,7 +523,15 @@ describe('updateControls (multiplayer scenarios)', () => {
         state.clickerTeam = null;
         state.gameState.currentTurn = 'red';
         state.multiplayerPlayers = [
-            { sessionId: 'p1', nickname: 'Player1', team: 'red', role: 'clicker', connected: false },
+            {
+                playerId: 'pid-test',
+                isHost: false,
+                sessionId: 'p1',
+                nickname: 'Player1',
+                team: 'red',
+                role: 'clicker',
+                connected: false,
+            },
         ];
         updateControls();
 
