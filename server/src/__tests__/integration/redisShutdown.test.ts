@@ -70,6 +70,38 @@ describe('disconnectRedis shutdown ordering (embedded Redis)', () => {
         },
         CONNECT_TIMEOUT_MS
     );
+    // R82: node-redis v5's disconnect() is async. The force-disconnect fallback
+    // used to call it inside a sync try/catch, so its rejection escaped as an
+    // unhandled rejection (production shuts down on those).
+    it(
+        'swallows a rejecting force-disconnect after quit() fails, without an unhandled rejection',
+        async () => {
+            await connectRedis();
+            const client = getRedis() as unknown as {
+                quit: () => Promise<unknown>;
+                disconnect: () => Promise<unknown>;
+            };
+            const realDisconnect = client.disconnect.bind(client);
+            client.quit = () => Promise.reject(new Error('quit failed'));
+            client.disconnect = () => {
+                void realDisconnect().catch(() => {});
+                return Promise.reject(new Error('disconnect failed'));
+            };
+
+            const unhandled: unknown[] = [];
+            const onUnhandled = (reason: unknown) => unhandled.push(reason);
+            process.on('unhandledRejection', onUnhandled);
+            try {
+                await expect(disconnectRedis()).resolves.toBeUndefined();
+                await new Promise((r) => setImmediate(r));
+            } finally {
+                process.off('unhandledRejection', onUnhandled);
+            }
+            expect(unhandled).toEqual([]);
+        },
+        CONNECT_TIMEOUT_MS
+    );
+
     // B8: process.exit() paths (startup failure, forced shutdown, reconnect
     // exhaustion) never reach disconnectRedis(), so an 'exit' hook must kill
     // the child or it is orphaned holding its port.

@@ -161,20 +161,20 @@ async function getPlayerContext(socket: GameSocket, options: PlayerContextOption
 
         if (redisRoomCode) {
             if (socketRoomCode && socket.connected) {
-                socket.leave(`room:${socketRoomCode}`);
-                socket.leave(`spectators:${socketRoomCode}`);
+                void socket.leave(`room:${socketRoomCode}`);
+                void socket.leave(`spectators:${socketRoomCode}`);
             }
             socket.roomCode = redisRoomCode;
             if (socket.connected) {
-                socket.join(`room:${redisRoomCode}`);
-                socket.join(`player:${sessionId}`);
+                void socket.join(`room:${redisRoomCode}`);
+                void socket.join(`player:${sessionId}`);
             }
 
             // Re-join spectator room if player is a spectator so they
             // continue receiving spectator-specific events (chat, join requests)
             const isSpectator = player ? isPlayerSpectator(player) : true;
             if (isSpectator && socket.connected) {
-                socket.join(`spectators:${redisRoomCode}`);
+                void socket.join(`spectators:${redisRoomCode}`);
             }
 
             logger.info('Corrected socket room membership to match Redis', {
@@ -183,8 +183,8 @@ async function getPlayerContext(socket: GameSocket, options: PlayerContextOption
             });
         } else {
             if (socketRoomCode && socket.connected) {
-                socket.leave(`room:${socketRoomCode}`);
-                socket.leave(`spectators:${socketRoomCode}`);
+                void socket.leave(`room:${socketRoomCode}`);
+                void socket.leave(`spectators:${socketRoomCode}`);
             }
             socket.roomCode = null;
             logger.info('Cleared stale socket room membership', {
@@ -382,10 +382,10 @@ function syncSocketRooms(socket: GameSocket, currentPlayer: Player | null, previ
 
     if (wasSpectator && !isSpectator) {
         // Transitioning from spectator to team player
-        socket.leave(`spectators:${roomCode}`);
+        void socket.leave(`spectators:${roomCode}`);
     } else if (!wasSpectator && isSpectator) {
         // Transitioning from team player to spectator
-        socket.join(`spectators:${roomCode}`);
+        void socket.join(`spectators:${roomCode}`);
     }
 }
 

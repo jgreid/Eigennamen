@@ -30,7 +30,8 @@ code is the source of truth, and this file tells you where to look.
 ## Working rules
 
 1. All commands run from `server/`. Before any PR, these must pass: `npm test`,
-   `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run typecheck:test`.
+   `npm run lint`, `npm run lint:promises`, `npm run format:check`, `npm run typecheck`,
+   `npm run typecheck:test`.
    Also run `npm run build` when you touch `src/frontend/` (the compiled bundle in
    `public/js/` is committed and must match the source).
 2. Open work lives in **[docs/BACKLOG.md](docs/BACKLOG.md)**. Pick items from there, and
@@ -60,6 +61,7 @@ npm run dev:bots            # dev server with embedding-backed bots (fetches mod
 npm test                    # backend + frontend Jest projects
 npm run test:backend        # or test:frontend; add a path to run one file
 npm run lint                # ESLint, --max-warnings 0
+npm run lint:promises       # type-aware no-floating-promises (an unhandled rejection shuts prod down)
 npm run format              # Prettier write (format:check to verify)
 npm run typecheck           # backend + frontend tsc
 npm run typecheck:test      # tsc over the backend test suites (CI-blocking)
@@ -242,7 +244,7 @@ not runtime vars.
 
 ## Deploy, CI and health
 
-- CI (`ci.yml`) on every push/PR: install → lint (+ Prettier, script syntax) →
+- CI (`ci.yml`) on every push/PR: install → lint (+ promise lint, Prettier, script syntax) →
   typecheck → build (bundle-size budget) → tests on Node 22 and 24 with coverage →
   E2E (blocking smoke slice + full suite) → Docker build + Trivy → `npm audit` gate
   (fails on any critical or unknown high advisory in production deps) → `CI Passed`.

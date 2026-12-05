@@ -142,7 +142,7 @@ function initializeSocket(server: HttpServer, expressApp?: ExpressAppWithSockets
 
     // Authentication middleware - decrement IP counter on auth failure, track failures
     socketServer.use((socket: Socket, next: (err?: Error) => void) => {
-        authenticateSocket(socket, (err?: Error) => {
+        void authenticateSocket(socket, (err?: Error) => {
             if (err) {
                 const gameSocket = socket as GameSocket;
                 if (gameSocket.clientIP) {
@@ -249,7 +249,7 @@ async function cleanupSocketModule(): Promise<void> {
         }
 
         io.disconnectSockets(true);
-        io.close();
+        void io.close();
         io = null;
     }
 

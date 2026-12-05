@@ -70,15 +70,15 @@ export default function roomMembershipHandlers(io: Server, socket: GameSocket): 
                     'room:create'
                 );
 
-                socket.join(`room:${room.code}`);
-                socket.join(`player:${socket.sessionId}`);
+                void socket.join(`room:${room.code}`);
+                void socket.join(`player:${socket.sessionId}`);
                 // Set roomCode immediately after joining socket rooms so that
                 // any concurrent event handlers see consistent state between
                 // socket.roomCode and Redis (the player is already persisted).
                 socket.roomCode = room.code;
 
                 // Host starts as spectator
-                socket.join(`spectators:${room.code}`);
+                void socket.join(`spectators:${room.code}`);
 
                 // Use fallback stats if getRoomStats fails to prevent room creation
                 // from failing after the room is already persisted in Redis
@@ -156,15 +156,15 @@ export default function roomMembershipHandlers(io: Server, socket: GameSocket): 
             // its socket-room memberships there so it stops receiving that
             // room's broadcasts, and tell that room it left.
             if (previousRoom && previousRoom.code !== room.code) {
-                socket.leave(`room:${previousRoom.code}`);
-                socket.leave(`spectators:${previousRoom.code}`);
+                void socket.leave(`room:${previousRoom.code}`);
+                void socket.leave(`spectators:${previousRoom.code}`);
                 if (!previousRoom.roomDeleted) {
                     await announceDeparture(io, previousRoom.code, socket.sessionId, previousRoom.newHostId);
                 }
             }
 
-            socket.join(`room:${room.code}`);
-            socket.join(`player:${socket.sessionId}`);
+            void socket.join(`room:${room.code}`);
+            void socket.join(`player:${socket.sessionId}`);
             // Set roomCode immediately after joining socket rooms so that
             // any concurrent event handlers see consistent state between
             // socket.roomCode and Redis (the player is already persisted).
@@ -172,7 +172,7 @@ export default function roomMembershipHandlers(io: Server, socket: GameSocket): 
 
             const isSpectator = player.role === 'spectator' || !player.team;
             if (isSpectator) {
-                socket.join(`spectators:${room.code}`);
+                void socket.join(`spectators:${room.code}`);
             }
 
             // Run stats fetch, token invalidation, and game state computation in parallel
@@ -255,9 +255,9 @@ export default function roomMembershipHandlers(io: Server, socket: GameSocket): 
                 : null;
 
             // Leave all socket rooms for this room
-            socket.leave(`room:${ctx.roomCode}`);
-            socket.leave(`spectators:${ctx.roomCode}`);
-            socket.leave(`player:${ctx.sessionId}`);
+            void socket.leave(`room:${ctx.roomCode}`);
+            void socket.leave(`spectators:${ctx.roomCode}`);
+            void socket.leave(`player:${ctx.sessionId}`);
 
             await announceDeparture(io, ctx.roomCode, ctx.sessionId, result?.newHostId ?? null);
 

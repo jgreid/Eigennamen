@@ -592,7 +592,10 @@ export async function disconnectRedis(): Promise<void> {
                 } catch {
                     // Force disconnect if quit fails or times out
                     try {
-                        client.disconnect();
+                        // disconnect() is async in node-redis v5: a sync try/catch
+                        // never saw its rejection, which surfaced as an unhandled
+                        // rejection mid-shutdown (R82).
+                        await client.disconnect();
                     } catch {
                         // Ignore
                     }

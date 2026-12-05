@@ -125,7 +125,7 @@ function attachToClients(pubClient: MonitoredClient, subClient: MonitoredClient)
     // Start periodic PING probes
     stopPingInterval();
     pingInterval = setInterval(() => {
-        pingClients(pubClient, subClient);
+        void pingClients(pubClient, subClient);
     }, PING_INTERVAL_MS);
 
     // Don't hold the process open for health pings
