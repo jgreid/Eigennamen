@@ -231,7 +231,7 @@ that has a regression test; the ids point into the frozen ledgers.
 | `ADMIN_PASSWORD` | Enables `/admin` and Basic auth on `/health/metrics*` in production. |
 | `CORS_ORIGIN`, `TRUST_PROXY`, `ALLOW_IP_MISMATCH` | Wildcard CORS is rejected in production; trust proxy is auto on Fly. |
 | `PORT`, `NODE_ENV`, `LOG_LEVEL`, `LOG_FORMAT` | Defaults 3000 / development / info. |
-| `RECONNECT_TOKEN_TTL_SECONDS`, `MAX_CONNECTIONS_PER_IP`, `GLOBAL_IP_RATE_LIMIT_*`, `RATE_LIMIT_*` | Abuse limits. |
+| `RECONNECT_TOKEN_TTL_SECONDS`, `MAX_CONNECTIONS_PER_IP`, `GLOBAL_IP_RATE_LIMIT_*`, `SOCKET_IP_RATE_LIMIT_MULTIPLIER`, `RATE_LIMIT_*` | Abuse limits. The E2E harness raises the per-IP ones because every browser shares one IP. |
 | `BOT_EMBEDDINGS_PATH` | Vectors file; auto-detected, `off` forces the association table. |
 | `BOT_SEMANTIC_MAPS_DIR` | Prepared maps for custom word lists (`docs/BOT_SEMANTIC_MAPS.md`). |
 | `BOT_LLM_MODEL`, `BOT_LLM_MODEL_SPYMASTER`, `BOT_LLM_MODEL_CLICKER`, `BOT_LLM_TIMEOUT_MS`, `ANTHROPIC_API_KEY` | Opt-in LLM advice; any model var enables it (`docs/BOT_LLM.md`). |

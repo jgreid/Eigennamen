@@ -103,8 +103,12 @@ const strictLimiter = rateLimit({
     },
 });
 
-// IP multiplier: allows multiple users on same IP (3x per-socket limit)
-const IP_RATE_LIMIT_MULTIPLIER = 3;
+// IP multiplier: allows multiple users on same IP (3x per-socket limit by default).
+// SOCKET_IP_RATE_LIMIT_MULTIPLIER raises it for single-IP harnesses: the E2E suite
+// drives every browser context from 127.0.0.1, so the default 15 room:create per
+// minute per IP was the cause of its "mp-indicator never goes active" flakes.
+// Clamped to >= 1 so a typo can't disable the per-IP layer.
+const IP_RATE_LIMIT_MULTIPLIER = Math.max(1, getEnvInt('SOCKET_IP_RATE_LIMIT_MULTIPLIER', 3) ?? 3);
 
 // Fail-closed default for any event with no explicit RATE_LIMITS entry (N37).
 // getLimiter used to return a pass-through for an unmapped event, which bypassed

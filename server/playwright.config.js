@@ -76,6 +76,10 @@ module.exports = defineConfig({
         url: 'http://localhost:3000',
         reuseExistingServer: true,
         timeout: 60000,
+        // Every browser context shares one IP; lift the per-IP socket caps so the
+        // multiplayer specs don't trip room:create's 15/min-per-IP limit (CI sets
+        // the same on the server it starts itself).
+        env: { SOCKET_IP_RATE_LIMIT_MULTIPLIER: '50', GLOBAL_IP_RATE_LIMIT_MAX: '5000', MAX_CONNECTIONS_PER_IP: '500' },
     },
 
     // Output folder for test artifacts
