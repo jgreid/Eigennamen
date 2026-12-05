@@ -18,7 +18,8 @@ import { debouncedRefreshRoomTTL } from '../../services/roomService';
 import { SOCKET_EVENTS } from '../../config/constants';
 import { getSocketFunctions } from '../socketFunctionProvider';
 import { safeEmitToRoom } from '../safeEmit';
-import { withTimeout, TIMEOUTS } from '../../utils/timeout';
+import { withTimeout } from '../../utils/timeout';
+import { GAME_ACTION_BUDGETS } from '../../utils/lockBudgets';
 import { saveCompletedGameHistory, handleMatchRoundFinalization } from './gameHandlerUtils';
 import { derivePlayerId } from '../../services/player/publicId';
 
@@ -47,7 +48,7 @@ export async function applyClue(
 ): Promise<ClueResult> {
     const result = await withTimeout(
         gameService.submitClue(roomCode, actor.team, word, clueNumber, actor.nickname),
-        TIMEOUTS.GAME_ACTION,
+        GAME_ACTION_BUDGETS.CLUE,
         'game:clue'
     );
 
@@ -72,7 +73,7 @@ export async function applyReveal(
 ): Promise<RevealResult> {
     const result = await withTimeout(
         gameService.revealCard(roomCode, index, actor.nickname, actor.team),
-        TIMEOUTS.GAME_ACTION,
+        GAME_ACTION_BUDGETS.REVEAL,
         'game:reveal'
     );
 
@@ -135,7 +136,7 @@ export async function applyReveal(
 export async function applyEndTurn(io: Server, roomCode: string, actor: GameActor): Promise<EndTurnResult> {
     const result = await withTimeout(
         gameService.endTurn(roomCode, actor.nickname, actor.team),
-        TIMEOUTS.GAME_ACTION,
+        GAME_ACTION_BUDGETS.END_TURN,
         'game:endTurn'
     );
 

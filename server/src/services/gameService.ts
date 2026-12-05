@@ -17,7 +17,6 @@ import {
     BOARD_SIZE,
     DEFAULT_WORDS,
     REDIS_TTL,
-    LOCKS,
     GAME_INTERNALS,
     DUET_BOARD_CONFIG,
     MATCH_TARGET,
@@ -30,6 +29,7 @@ import { toEnglishUpperCase } from '../utils/sanitize';
 import { tryParseJSON } from '../utils/parseJSON';
 import { ATOMIC_PERSIST_GAME_STATE_SCRIPT } from '../scripts';
 import { withLock } from '../utils/distributedLock';
+import { GAME_LOCK_BUDGETS, GAME_LOCK_RETRIES } from '../utils/lockBudgets';
 import { retryAsync } from '../utils/retryAsync';
 import { notifyGameMutation } from '../socket/gameMutationNotifier';
 import { z } from 'zod';
@@ -326,7 +326,7 @@ export async function createGame(roomCode: string, options: CreateGameOptions = 
             logger.info(`Game created for room ${roomCode} with seed ${seed}`);
             return game;
         },
-        { lockTimeout: LOCKS.GAME_CREATE * 1000, maxRetries: 10 }
+        { lockTimeout: GAME_LOCK_BUDGETS.CREATE, maxRetries: GAME_LOCK_RETRIES.CREATE }
     );
 }
 
@@ -397,7 +397,7 @@ export async function revealCard(
             notifyGameMutation(roomCode);
             return result;
         },
-        { lockTimeout: LOCKS.CARD_REVEAL * 1000, maxRetries: 5 }
+        { lockTimeout: GAME_LOCK_BUDGETS.SINGLE_SCRIPT, maxRetries: GAME_LOCK_RETRIES.WRITE }
     );
 }
 
@@ -440,7 +440,7 @@ export async function endTurn(
             notifyGameMutation(roomCode);
             return result;
         },
-        { lockTimeout: LOCKS.CARD_REVEAL * 1000, maxRetries: 5 }
+        { lockTimeout: GAME_LOCK_BUDGETS.SINGLE_SCRIPT, maxRetries: GAME_LOCK_RETRIES.WRITE }
     );
 }
 
@@ -519,7 +519,7 @@ export async function submitClue(
             notifyGameMutation(roomCode);
             return result;
         },
-        { lockTimeout: LOCKS.CARD_REVEAL * 1000, maxRetries: 5 }
+        { lockTimeout: GAME_LOCK_BUDGETS.CLUE, maxRetries: GAME_LOCK_RETRIES.WRITE }
     );
 }
 
@@ -573,7 +573,7 @@ export async function forfeitGame(roomCode: string, forfeitTeam?: Team): Promise
             notifyGameMutation(roomCode);
             return result;
         },
-        { lockTimeout: LOCKS.CARD_REVEAL * 1000, maxRetries: 5 }
+        { lockTimeout: GAME_LOCK_BUDGETS.TRANSACTION, maxRetries: GAME_LOCK_RETRIES.WRITE }
     );
 }
 
@@ -616,7 +616,7 @@ export async function abandonGame(roomCode: string): Promise<void> {
             );
             notifyGameMutation(roomCode);
         },
-        { lockTimeout: LOCKS.CARD_REVEAL * 1000, maxRetries: 5 }
+        { lockTimeout: GAME_LOCK_BUDGETS.TRANSACTION, maxRetries: GAME_LOCK_RETRIES.WRITE }
     );
 }
 
@@ -638,7 +638,7 @@ export async function pauseGame(roomCode: string): Promise<void> {
             );
             notifyGameMutation(roomCode);
         },
-        { lockTimeout: LOCKS.CARD_REVEAL * 1000, maxRetries: 5 }
+        { lockTimeout: GAME_LOCK_BUDGETS.TRANSACTION, maxRetries: GAME_LOCK_RETRIES.WRITE }
     );
 }
 
@@ -661,7 +661,7 @@ export async function resumeGame(roomCode: string): Promise<void> {
             // this a bot on the acting seat never wakes up after a pause.
             notifyGameMutation(roomCode);
         },
-        { lockTimeout: LOCKS.CARD_REVEAL * 1000, maxRetries: 5 }
+        { lockTimeout: GAME_LOCK_BUDGETS.TRANSACTION, maxRetries: GAME_LOCK_RETRIES.WRITE }
     );
 }
 
@@ -824,7 +824,7 @@ export async function finalizeMatchRound(roomCode: string): Promise<MatchRoundFi
             if (result) notifyGameMutation(roomCode);
             return result;
         },
-        { lockTimeout: LOCKS.CARD_REVEAL * 1000, maxRetries: 5 }
+        { lockTimeout: GAME_LOCK_BUDGETS.TRANSACTION, maxRetries: GAME_LOCK_RETRIES.WRITE }
     );
 }
 
@@ -923,7 +923,7 @@ export async function startNextRound(
             logger.info(`Match round ${nextRound} started for room ${roomCode} with seed ${seed}`);
             return game;
         },
-        { lockTimeout: LOCKS.GAME_CREATE * 1000, maxRetries: 10 }
+        { lockTimeout: GAME_LOCK_BUDGETS.CREATE, maxRetries: GAME_LOCK_RETRIES.CREATE }
     );
 }
 

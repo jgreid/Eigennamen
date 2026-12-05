@@ -19,7 +19,7 @@ ledger ids, so never renumber. Severity: H / M / L.
 
 | Id | Sev | Item | Status |
 | -- | --- | ---- | ------ |
-| R17 | M | Lock budgets shorter than the inner operation (P0-3 invariant): resize each `lockTimeout`, sync the lock list in CLAUDE.md | open |
+| R17 | M | Lock budgets shorter than the inner operation (P0-3 invariant) | game paths done (`utils/lockBudgets.ts`); player-role handlers and `botService` still use 5 s budgets around 5–7 Redis calls (R17b) |
 | R18 | M | WATCH/MULTI transactions share one Redis connection, so isolation is not guaranteed; move the five WATCH paths into Lua | open |
 | R14 | L | `playerSchema.team` nullable but not optional; Upstash null-drop can make `getPlayer` fail | open |
 | R4 | L | Two humans can end up holding one team's spymaster seat after a reconnect | open |
@@ -38,6 +38,7 @@ ledger ids, so never renumber. Severity: H / M / L.
 
 | Id | Sev | Item | Status |
 | -- | --- | ---- | ------ |
+| R78 | M | Jest `coverageThreshold` sits inside each project config, where Jest ignores it ("not supported in an individual project configuration"), so the documented 80/75/85/80 and 70 thresholds are not enforced | open |
 | N27b | L | Frontend test suites (`src/__tests__/frontend/**`) are still not type-checked; add a config extending `tsconfig.frontend.json` | open |
 | R76 | L | `GameState.history` entries don't satisfy `gameHistory`'s `HistoryEntry` (forfeit `winner` is `null` vs `undefined`); tests cast around it in `luaScripts.test.ts` | open |
 | R77 | L | Duet `'green'` cards are outside the `CardType` union (see `luaGameOps.ts:135`); tests cast | open |

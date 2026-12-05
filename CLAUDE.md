@@ -172,7 +172,7 @@ that has a regression test; the ids point into the frozen ledgers.
 
 **Locks & concurrency**
 
-- `withLock()` enforces an operation timeout 500ms shorter than the lock TTL; size every new `lockTimeout` to exceed the slowest realistic inner operation (HARDENING P0-3)
+- `withLock()` enforces an operation timeout 500ms shorter than the lock TTL, and cannot cancel the callback; size every `lockTimeout` to the sum of its inner Redis budgets, and every outer timeout to lock acquisition + that budget. Game paths derive both from `utils/lockBudgets.ts` (pinned by `lockBudgets.test.ts`); use it for new lock sites (HARDENING P0-3, R17)
 - Disconnect and reconnect serialize through the `player-mutation:<sessionId>` lock, and `handleDisconnect` no-ops when a newer socket already owns the session — a zombie socket's late disconnect can't mark a reconnected player disconnected or transfer host away from them
 - `addBot` and `removeBot` run under a per-room `bot-manage:` lock so simultaneous `bot:add` calls can't double-seat the same team+role and a remove can't interleave with an add's seat check
 - The deferred room-sync path (`playerRoomSync` / `playerContext.updateSocketRooms`) guards `socket.join()`/`socket.leave()` on `socket.connected`, so a socket that disconnected mid-handler is not re-added to rooms

@@ -1,0 +1,96 @@
+/**
+ * Lock and outer-timeout budgets derived from the inner operations they guard
+ * (HARDENING P0-3 invariant, REVIEW_2026-09 R17).
+ *
+ * `withLock` races its callback against `lockTimeout - 500ms` and releases the
+ * lock when that fires, but it cannot cancel the callback: a Redis write that is
+ * still in flight can commit after the caller was told the operation failed (no
+ * broadcast, clients desync). So every lockTimeout must cover the worst case of
+ * everything inside it, which is the sum of the per-call `withTimeout` budgets.
+ *
+ * Likewise an outer `withTimeout` around a locked operation (gameActions.ts)
+ * must cover lock acquisition plus the lock budget, or the outer timer rejects
+ * while the inner write still lands.
+ *
+ * These only bite when Redis stalls, which is exactly the case the invariant is
+ * for; on a healthy Redis every operation finishes in milliseconds.
+ */
+import { TIMEOUTS } from './timeout';
+import { RETRY_CONFIG } from '../config/constants';
+
+/** Headroom on top of the summed inner budgets (scheduling, JSON work, notify). */
+const SLACK_MS = 1000;
+/** `withLock` stops waiting for the callback 500ms before the lock TTL. */
+const WITH_LOCK_MARGIN_MS = 500;
+/** Per-attempt acquire timeout and retry-delay cap inside distributedLock.ts. */
+const LOCK_ACQUIRE_OP_MS = 5000;
+const LOCK_MAX_RETRY_DELAY_MS = 500;
+
+/** Lock TTL that covers `redisOps` sequential Redis calls, each bounded by REDIS_OPERATION. */
+export function lockBudgetMs(redisOps: number, extraMs = 0): number {
+    return redisOps * TIMEOUTS.REDIS_OPERATION + extraMs + SLACK_MS + WITH_LOCK_MARGIN_MS;
+}
+
+/**
+ * Redis calls in the worst case of `executeGameTransaction`: WATCH + GET + TTL +
+ * EXEC per attempt, for every optimistic-lock attempt.
+ */
+export const GAME_TRANSACTION_REDIS_OPS = 4 * RETRY_CONFIG.OPTIMISTIC_LOCK.maxRetries;
+
+/** Total exponential backoff between optimistic-lock attempts. */
+export const GAME_TRANSACTION_BACKOFF_MS = Array.from(
+    { length: RETRY_CONFIG.OPTIMISTIC_LOCK.maxRetries },
+    (_, i) => RETRY_CONFIG.OPTIMISTIC_LOCK.baseDelayMs * 2 ** i
+).reduce((a, b) => a + b, 0);
+
+/** Worst-case time to acquire a lock with `maxRetries` attempts. */
+export function lockAcquireBudgetMs(maxRetries: number): number {
+    return (maxRetries + 1) * (LOCK_ACQUIRE_OP_MS + LOCK_MAX_RETRY_DELAY_MS);
+}
+
+/** Outer timeout for a call that acquires a lock and then runs for up to `lockTimeoutMs`. */
+export function outerBudgetMs(lockTimeoutMs: number, maxRetries: number): number {
+    return lockAcquireBudgetMs(maxRetries) + lockTimeoutMs + SLACK_MS;
+}
+
+/** Lock budgets for the game write paths in gameService.ts. */
+export const GAME_LOCK_BUDGETS = {
+    /** revealCard / endTurn: one Lua eval. */
+    SINGLE_SCRIPT: lockBudgetMs(1),
+    /** submitClue: getGame + one Lua eval. */
+    CLUE: lockBudgetMs(2),
+    /** forfeit / abandon / pause / resume / finalizeRound: one executeGameTransaction. */
+    TRANSACTION: lockBudgetMs(GAME_TRANSACTION_REDIS_OPS, GAME_TRANSACTION_BACKOFF_MS),
+    /** createGame / startNextRound: getGame + room read + word resolution + persist. */
+    CREATE: lockBudgetMs(4),
+} as const;
+
+/** Lock retry counts used with GAME_LOCK_BUDGETS (kept here so outer budgets can match). */
+export const GAME_LOCK_RETRIES = { WRITE: 5, CREATE: 10 } as const;
+
+/**
+ * Outer timeouts for the shared apply* actions (gameActions.ts) and game:start:
+ * lock acquisition + the lock budget, so the outer timer never gives up on an
+ * operation that can still commit.
+ */
+export const GAME_ACTION_BUDGETS = {
+    REVEAL: outerBudgetMs(GAME_LOCK_BUDGETS.SINGLE_SCRIPT, GAME_LOCK_RETRIES.WRITE),
+    END_TURN: outerBudgetMs(GAME_LOCK_BUDGETS.SINGLE_SCRIPT, GAME_LOCK_RETRIES.WRITE),
+    CLUE: outerBudgetMs(GAME_LOCK_BUDGETS.CLUE, GAME_LOCK_RETRIES.WRITE),
+    /** createGame under its lock, then up to 3 more Redis calls (room read, role reset). */
+    START: outerBudgetMs(GAME_LOCK_BUDGETS.CREATE, GAME_LOCK_RETRIES.CREATE) + 3 * TIMEOUTS.REDIS_OPERATION,
+} as const;
+
+/**
+ * Default handler timeout for game and host socket handlers (contextHandler.ts).
+ * It must outlast the slowest locked game write a handler can trigger (a
+ * transaction path such as forfeit/abandon/pause, or game:start), so the
+ * handler never reports failure for a write that later commits. On a healthy
+ * Redis handlers finish in milliseconds; this only bounds a stalled Redis.
+ */
+export const GAME_HANDLER_TIMEOUT_MS =
+    Math.max(
+        outerBudgetMs(GAME_LOCK_BUDGETS.TRANSACTION, GAME_LOCK_RETRIES.WRITE),
+        GAME_ACTION_BUDGETS.START,
+        TIMEOUTS.SOCKET_HANDLER
+    ) + SLACK_MS;
