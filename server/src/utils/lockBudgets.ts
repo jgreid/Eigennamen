@@ -94,3 +94,41 @@ export const GAME_HANDLER_TIMEOUT_MS =
         GAME_ACTION_BUDGETS.START,
         TIMEOUTS.SOCKET_HANDLER
     ) + SLACK_MS;
+
+/** Retry count for the per-player and per-room management locks below. */
+export const MANAGEMENT_LOCK_RETRIES = 3;
+
+/**
+ * Lock budgets for the `player-mutation:<sessionId>` lock in the player:setTeam,
+ * player:setRole and player:setTeamRole handlers (R17b). Each counts the Redis
+ * round trips the handler makes while holding the lock.
+ */
+export const PLAYER_LOCK_BUDGETS = {
+    /** getPlayer + getGame + setTeam (getPlayer + Lua) + spectator sync (getPlayer) + room stats (2). */
+    SET_TEAM: lockBudgetMs(7),
+    /** As SET_TEAM with setRole, plus a getGame for the spymaster view. */
+    SET_ROLE: lockBudgetMs(8),
+    /**
+     * getPlayer + getGame + setTeam (2) + setRole (2) + sync + room stats (2) +
+     * getGame. A failed setRole rolls the team back (2 more) and stops there.
+     */
+    SET_TEAM_ROLE: lockBudgetMs(10),
+} as const;
+
+/** Handler timeout for the player role handlers: lock acquisition + the largest lock budget. */
+export const PLAYER_HANDLER_TIMEOUT_MS = outerBudgetMs(
+    Math.max(...Object.values(PLAYER_LOCK_BUDGETS)),
+    MANAGEMENT_LOCK_RETRIES
+);
+
+/** Lock budgets for the per-room `bot-manage:` lock in botService (R17b). */
+export const BOT_LOCK_BUDGETS = {
+    /** getTeamMembers (2) + join Lua + parallel team/config writes + expire, or a parallel rollback. */
+    ADD: lockBudgetMs(6),
+    /** getPlayer + removePlayer (Lua, token cleanup, or the sequential fallback) + config delete. */
+    REMOVE: lockBudgetMs(10),
+} as const;
+
+/** Outer timeout for a caller that runs addBot/removeBot plus a few follow-up reads. */
+export const BOT_ACTION_BUDGET_MS =
+    outerBudgetMs(Math.max(...Object.values(BOT_LOCK_BUDGETS)), MANAGEMENT_LOCK_RETRIES) + 4 * TIMEOUTS.REDIS_OPERATION;

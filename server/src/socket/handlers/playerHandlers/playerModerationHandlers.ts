@@ -9,6 +9,7 @@ import { playerKickSchema } from '../../../validators/schemas';
 import logger from '../../../utils/logger';
 import { SOCKET_EVENTS } from '../../../config/constants';
 import { createHostHandler } from '../../contextHandler';
+import { BOT_ACTION_BUDGET_MS } from '../../../utils/lockBudgets';
 import { PlayerError, ValidationError } from '../../../errors/GameError';
 import { sanitizeHtml } from '../../../utils/sanitize';
 import { safeEmitToRoom } from '../../safeEmit';
@@ -97,7 +98,8 @@ export default function playerModerationHandlers(io: Server, socket: GameSocket)
                 logger.info(
                     `Host ${sanitizeHtml(ctx.player.nickname)} kicked player ${sanitizeHtml(targetPlayer.nickname)} from room ${ctx.roomCode}`
                 );
-            }
+            },
+            BOT_ACTION_BUDGET_MS
         )
     );
 }

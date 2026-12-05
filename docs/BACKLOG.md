@@ -19,7 +19,7 @@ ledger ids, so never renumber. Severity: H / M / L.
 
 | Id | Sev | Item | Status |
 | -- | --- | ---- | ------ |
-| R17 | M | Lock budgets shorter than the inner operation (P0-3 invariant) | game paths done (`utils/lockBudgets.ts`); player-role handlers and `botService` still use 5 s budgets around 5–7 Redis calls (R17b) |
+| R17 | M | Lock budgets shorter than the inner operation (P0-3 invariant) | game paths, player-role handlers and `botService` done (`utils/lockBudgets.ts`, pinned by `lockBudgets.test.ts`); R17c: audit the remaining `withLock` sites (disconnect, reconnection, player cleanup, timer, `player/queries.ts` role reset) the same way |
 | R18 | M | WATCH/MULTI transactions share one Redis connection, so isolation is not guaranteed; move the five WATCH paths into Lua | open |
 | R14 | L | `playerSchema.team` nullable but not optional; Upstash null-drop can make `getPlayer` fail | done (absent team reads as null; `playerService.test.ts`) |
 | R4 | L | Two humans can end up holding one team's spymaster seat after a reconnect | open |

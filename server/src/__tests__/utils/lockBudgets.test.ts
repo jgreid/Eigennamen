@@ -19,8 +19,14 @@ import {
     GAME_HANDLER_TIMEOUT_MS,
     GAME_TRANSACTION_REDIS_OPS,
     lockAcquireBudgetMs,
+    PLAYER_LOCK_BUDGETS,
+    PLAYER_HANDLER_TIMEOUT_MS,
+    BOT_LOCK_BUDGETS,
+    BOT_ACTION_BUDGET_MS,
+    MANAGEMENT_LOCK_RETRIES,
 } from '../../utils/lockBudgets';
 import * as gameService from '../../services/gameService';
+import * as botService from '../../services/botService';
 
 const mockWithLock = withLock as unknown as jest.Mock;
 const WITH_LOCK_MARGIN = 500;
@@ -89,5 +95,52 @@ describe('gameService passes the derived budgets at each lock site', () => {
         await (call as () => Promise<unknown>)();
         const prefix = _name === 'createGame' ? 'game-create:' : 'reveal:';
         expect(optionsFor(prefix).lockTimeout).toBe(expected);
+    });
+});
+
+describe('R17b: player-role and bot-manage budgets', () => {
+    const acquire = lockAcquireBudgetMs(MANAGEMENT_LOCK_RETRIES);
+
+    test('player role locks cover their Redis calls', () => {
+        expect(usable(PLAYER_LOCK_BUDGETS.SET_TEAM)).toBeGreaterThanOrEqual(7 * REDIS);
+        expect(usable(PLAYER_LOCK_BUDGETS.SET_ROLE)).toBeGreaterThanOrEqual(8 * REDIS);
+        expect(usable(PLAYER_LOCK_BUDGETS.SET_TEAM_ROLE)).toBeGreaterThanOrEqual(10 * REDIS);
+    });
+
+    test('the role handler timeout outlasts acquisition + every role lock', () => {
+        for (const budget of Object.values(PLAYER_LOCK_BUDGETS)) {
+            expect(PLAYER_HANDLER_TIMEOUT_MS).toBeGreaterThan(acquire + budget);
+        }
+        expect(PLAYER_HANDLER_TIMEOUT_MS).toBeGreaterThanOrEqual(TIMEOUTS.SOCKET_HANDLER);
+    });
+
+    test('bot locks cover their Redis calls and the bot handlers outlast them', () => {
+        expect(usable(BOT_LOCK_BUDGETS.ADD)).toBeGreaterThanOrEqual(6 * REDIS);
+        expect(usable(BOT_LOCK_BUDGETS.REMOVE)).toBeGreaterThanOrEqual(10 * REDIS);
+        for (const budget of Object.values(BOT_LOCK_BUDGETS)) {
+            // + the follow-up reads the bot handlers make after the locked call
+            expect(BOT_ACTION_BUDGET_MS).toBeGreaterThan(acquire + budget + 3 * REDIS);
+        }
+    });
+
+    test.each([
+        [
+            'addBot',
+            () =>
+                botService.addBot('ROOM01', {
+                    team: 'red',
+                    role: 'clicker',
+                    strategyId: 'default',
+                    skillPreset: 'intermediate',
+                }),
+            BOT_LOCK_BUDGETS.ADD,
+        ],
+        ['removeBot', () => botService.removeBot('ROOM01', 'bot-1'), BOT_LOCK_BUDGETS.REMOVE],
+    ])('botService.%s passes its derived budget', async (_name, call, expected) => {
+        mockWithLock.mockClear();
+        await (call as () => Promise<unknown>)();
+        const lockCall = mockWithLock.mock.calls.find((c: unknown[]) => String(c[0]).startsWith('bot-manage:'));
+        expect(lockCall).toBeDefined();
+        expect((lockCall as unknown[])[2]).toEqual({ lockTimeout: expected, maxRetries: MANAGEMENT_LOCK_RETRIES });
     });
 });

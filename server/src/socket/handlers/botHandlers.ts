@@ -8,6 +8,7 @@ import * as gameService from '../../services/gameService';
 import type { RoomStats } from '../../services/player/stats';
 import { SOCKET_EVENTS } from '../../config/constants';
 import { createHostHandler } from '../contextHandler';
+import { BOT_ACTION_BUDGET_MS } from '../../utils/lockBudgets';
 import { safeEmitToRoom } from '../safeEmit';
 import { notifyGameMutation } from '../gameMutationNotifier';
 import { botAddSchema, botRemoveSchema } from '../../validators/schemas';
@@ -64,7 +65,8 @@ function botHandlers(io: Server, socket: GameSocket): void {
                 }
 
                 logger.info(`Bot added to room ${ctx.roomCode} by host ${ctx.player.nickname}`);
-            }
+            },
+            BOT_ACTION_BUDGET_MS
         )
     );
 
@@ -127,7 +129,8 @@ function botHandlers(io: Server, socket: GameSocket): void {
                 logger.info(
                     `Bot ${validated.playerId} removed from room ${ctx.roomCode} by host ${ctx.player.nickname}`
                 );
-            }
+            },
+            BOT_ACTION_BUDGET_MS
         )
     );
 }

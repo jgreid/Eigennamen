@@ -712,6 +712,28 @@ describe('Player Handlers', () => {
         });
     });
 
+    describe('R17b: player-mutation lock budgets', () => {
+        const { withLock } = require('../../utils/distributedLock');
+        const { PLAYER_LOCK_BUDGETS, MANAGEMENT_LOCK_RETRIES } = require('../../utils/lockBudgets');
+
+        test.each([
+            ['player:setTeam', { team: 'blue' }, 'SET_TEAM'],
+            ['player:setRole', { role: 'clicker' }, 'SET_ROLE'],
+            ['player:setTeamRole', { team: 'blue', role: 'clicker' }, 'SET_TEAM_ROLE'],
+        ])('%s sizes its lock from the Redis calls it makes', async (event, payload, budget) => {
+            (withLock as jest.Mock).mockClear();
+            await eventHandlers[event as string](payload);
+            const call = (withLock as jest.Mock).mock.calls.find((c: unknown[]) =>
+                String(c[0]).startsWith('player-mutation:')
+            );
+            expect(call).toBeDefined();
+            expect(call[2]).toEqual({
+                lockTimeout: PLAYER_LOCK_BUDGETS[budget as string],
+                maxRetries: MANAGEMENT_LOCK_RETRIES,
+            });
+        });
+    });
+
     describe('player:setTeam edge cases', () => {
         test('uses checkEmpty flag for active game team switch', async () => {
             playerService.getPlayer.mockResolvedValue({
