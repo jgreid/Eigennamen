@@ -552,6 +552,85 @@ describe('Chat Handlers', () => {
         });
     });
 
+    describe('Observer chat during a live game (R83)', () => {
+        const observer = {
+            sessionId: 'session-456',
+            roomCode: 'TEST12',
+            nickname: 'Eye',
+            team: 'red',
+            role: 'observer',
+        };
+        const send = async (event: string, payload: Record<string, unknown>) => {
+            const handler = mockSocket.on.mock.calls.find((h) => h[0] === event);
+            await handler[1](payload);
+        };
+
+        beforeEach(() => {
+            // Each test sets its own game; drop the per-room context cache.
+            require('../../socket/playerContext').clearGameStateCache();
+            playerService.getPlayer.mockResolvedValue(observer);
+            playerService.getPlayersInRoom.mockResolvedValue([observer]);
+        });
+
+        test.each([
+            ['room chat', { text: 'card 7 is the assassin' }],
+            ['team chat', { text: 'pick SWORD', teamOnly: true }],
+        ])('blocks an observer from %s while a game is live', async (_label, payload) => {
+            gameService.getGame.mockResolvedValue({ gameOver: false, currentTurn: 'red' });
+
+            await send('chat:message', payload);
+
+            expect(mockSocket.emit).toHaveBeenCalledWith(
+                'chat:error',
+                expect.objectContaining({ code: 'OBSERVER_CHAT_LOCKED' })
+            );
+            expect(mockIo.emit).not.toHaveBeenCalled();
+        });
+
+        test('lets an observer use spectator chat during the game, reaching teamed observers too', async () => {
+            gameService.getGame.mockResolvedValue({ gameOver: false, currentTurn: 'red' });
+
+            await send('chat:message', { text: 'nice clue', spectatorOnly: true });
+
+            expect(mockIo.to).toHaveBeenCalledWith('spectators:TEST12');
+            expect(mockIo.to).toHaveBeenCalledWith('player:session-456');
+            expect(mockIo.emit).toHaveBeenCalledWith('chat:message', expect.objectContaining({ text: 'nice clue' }));
+        });
+
+        test('lets an observer use the dedicated spectator chat', async () => {
+            gameService.getGame.mockResolvedValue({ gameOver: false, currentTurn: 'red' });
+
+            await send('chat:spectator', { message: 'watching' });
+
+            expect(mockIo.to).toHaveBeenCalledWith('spectators:TEST12');
+            expect(mockIo.emit).toHaveBeenCalledWith(
+                'chat:spectatorMessage',
+                expect.objectContaining({ text: 'watching' })
+            );
+        });
+
+        test.each([
+            ['no game', null],
+            ['a finished game', { gameOver: true, currentTurn: 'red' }],
+        ])('allows observer room chat with %s', async (_label, game) => {
+            gameService.getGame.mockResolvedValue(game);
+
+            await send('chat:message', { text: 'gg' });
+
+            expect(mockIo.to).toHaveBeenCalledWith('room:TEST12');
+            expect(mockIo.emit).toHaveBeenCalledWith('chat:message', expect.objectContaining({ text: 'gg' }));
+        });
+
+        test('clickers keep room chat during a live game', async () => {
+            playerService.getPlayer.mockResolvedValue({ ...observer, role: 'clicker' });
+            gameService.getGame.mockResolvedValue({ gameOver: false, currentTurn: 'red' });
+
+            await send('chat:message', { text: 'hmm' });
+
+            expect(mockIo.to).toHaveBeenCalledWith('room:TEST12');
+        });
+    });
+
     describe('Dedicated Spectator Chat Handler', () => {
         test('registers chat:spectator handler', () => {
             const handlers = mockSocket.on.mock.calls;

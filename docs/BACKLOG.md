@@ -108,7 +108,7 @@ modelling, then I8 room deep links and I7 PWA install polish.
 
 | Id | Sev | Item | Status |
 | -- | --- | ---- | ------ |
-| R83 | L | Product question: observers see the unmasked board but can post to room-wide chat (and spymasters can chat with their team), so the key can leak by chat. Real-table rules forbid it; the app relies on etiquette. Options: block observer room chat while a game is live, or leave as is | open (needs a product decision) |
+| R83 | L | Product question: observers see the unmasked board but can post to room-wide chat (and spymasters can chat with their team), so the key can leak by chat. Real-table rules forbid it; the app relies on etiquette. Options: block observer room chat while a game is live, or leave as is | done: observers are limited to spectator chat while a game is live (`OBSERVER_CHAT_LOCKED`), spectator-channel messages reach observers; spymaster team chat left to etiquette |
 
 ## Done log
 

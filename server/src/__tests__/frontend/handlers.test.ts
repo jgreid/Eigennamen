@@ -122,6 +122,7 @@ jest.mock('../../frontend/timer', () => ({
 
 jest.mock('../../frontend/chat', () => ({
     handleChatMessage: jest.fn(),
+    updateChatForRole: jest.fn(),
 }));
 
 jest.mock('../../frontend/logger', () => ({
@@ -201,7 +202,7 @@ import {
     detectOfflineChanges,
 } from '../../frontend/multiplayerSync';
 import { handleTimerStarted, handleTimerStopped, handleTimerStatus } from '../../frontend/timer';
-import { handleChatMessage } from '../../frontend/chat';
+import { handleChatMessage, updateChatForRole } from '../../frontend/chat';
 
 // Import handler registration functions
 import { registerGameHandlers } from '../../frontend/handlers/gameEventHandlers';
@@ -417,6 +418,8 @@ describe('Frontend Handler Registration', () => {
             expect(showGameOver).toHaveBeenCalledWith('red', 'all_found');
             expect(setTabNotification).toHaveBeenCalledWith(false);
             expect(playNotificationSound).toHaveBeenCalledWith('gameOver');
+            // R83: an observer's chat channel reopens at game over
+            expect(updateChatForRole).toHaveBeenCalled();
         });
 
         test('gameOver in duet mode handles cooperative win', () => {
