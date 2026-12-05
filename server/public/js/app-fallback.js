@@ -68,11 +68,30 @@ document.addEventListener('click', function (e) {
 document.addEventListener('touchstart', function () {}, { passive: true });
 
 // --- Module load failure detection ---
-// If the ES module hasn't set __appModuleLoaded after 3 seconds, show an
-// error with a reload button. This catches SRI mismatches, network failures,
-// and stale service worker caches serving broken JS.
-setTimeout(function () {
+// If the ES module hasn't set __appModuleLoaded once the page has finished
+// loading, show an error with a reload button. This catches SRI mismatches,
+// network failures, and stale service worker caches serving broken JS.
+//
+// R15: this used to fire at a flat 3 s, so a slow first load (cold cache on a
+// phone) wiped the caches, unregistered the SW and reloaded mid-download, and
+// a second slow load then showed "Game failed to load". Now it waits at least
+// MODULE_LOAD_GRACE_MS and, while the document is still loading, keeps
+// waiting up to MODULE_LOAD_MAX_WAIT_MS before treating the module as failed.
+var MODULE_LOAD_GRACE_MS = 10000;
+var MODULE_LOAD_RECHECK_MS = 2000;
+var MODULE_LOAD_MAX_WAIT_MS = 30000;
+var moduleWatchStart = Date.now();
+
+function checkModuleLoaded() {
     if (window.__appModuleLoaded) return;
+    if (document.readyState !== 'complete' && Date.now() - moduleWatchStart < MODULE_LOAD_MAX_WAIT_MS) {
+        setTimeout(checkModuleLoaded, MODULE_LOAD_RECHECK_MS);
+        return;
+    }
+    handleModuleLoadFailure();
+}
+
+function handleModuleLoadFailure() {
 
     // First attempt: clear all service worker caches and reload once.
     // A stale cache is the most common cause of module load failure on mobile
@@ -153,7 +172,9 @@ setTimeout(function () {
     if (reloadBtn) {
         reloadBtn.addEventListener('click', function () { location.reload(); });
     }
-}, 3000);
+}
+
+setTimeout(checkModuleLoaded, MODULE_LOAD_GRACE_MS);
 
 // --- Service worker registration with update detection ---
 if ('serviceWorker' in navigator) {
