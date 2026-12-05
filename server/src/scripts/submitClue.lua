@@ -15,6 +15,12 @@
 --
 -- Returns: JSON `{success:true, word, number, team, guessesAllowed}` or `{error:'CODE'}`
 
+-- Fallback clock (R21): Redis server time in ms when the caller omits ARGV
+local function serverNowMs()
+    local t = redis.call('TIME')
+    return tonumber(t[1]) * 1000 + math.floor(tonumber(t[2]) / 1000)
+end
+
 local gameKey = KEYS[1]
 local word = ARGV[1]
 local number = tonumber(ARGV[2])
@@ -25,7 +31,7 @@ if number < CLUE_NUMBER_UNLIMITED then number = CLUE_NUMBER_UNLIMITED end
 if number > CLUE_NUMBER_MAX then number = CLUE_NUMBER_MAX end
 local spymaster = ARGV[3]
 local expectedTeam = ARGV[4]
-local timestamp = tonumber(ARGV[5])
+local timestamp = tonumber(ARGV[5]) or serverNowMs()
 local maxHistoryEntries = tonumber(ARGV[6])
 if maxHistoryEntries == nil or maxHistoryEntries < 1 then maxHistoryEntries = 100 end
 local defaultTtl = tonumber(ARGV[7])

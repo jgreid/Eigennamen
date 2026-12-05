@@ -14,8 +14,8 @@
 local playerKey = KEYS[1]
 local socketKey = KEYS[2]
 local socketId = ARGV[1]
-local socketTTL = tonumber(ARGV[2])
-local playerTTL = tonumber(ARGV[3])
+local socketTTL = tonumber(ARGV[2]) or 300
+local playerTTL = tonumber(ARGV[3]) or 86400
 local lastIP = ARGV[4]
 local now = ARGV[5]
 

@@ -15,7 +15,7 @@
 local roomKey = KEYS[1]
 local playersKey = KEYS[2]
 local roomData = ARGV[1]
-local ttl = tonumber(ARGV[2])
+local ttl = tonumber(ARGV[2]) or 86400
 -- Optional: host player key for atomic host creation
 local playerKey = KEYS[3]
 local playerData = ARGV[3]

@@ -27,7 +27,7 @@ ledger ids, so never renumber. Severity: H / M / L.
 | R13 | L | Offline queue can replay `game:endTurn` into a later turn after reconnect | done: `game:endTurn` is no longer queued offline (`socket-client-connection.test.ts`) |
 | R10 | L | Stale match scoreboard after leaving a match room | done: scoreboard shows only in multiplayer and is refreshed on leave (`scoringExtended.test.ts`, `multiplayerSync.test.ts`); `state.gameMode` still defaults to `'match'` in standalone |
 | R3 | L | Static `public/admin.html` served unauthenticated (UI shell only; API is guarded) | open |
-| R21 | L | `tonumber(ARGV[])` without fallbacks in 14 Lua scripts | open |
+| R21 | L | `tonumber(ARGV[])` without fallbacks in 14 Lua scripts | done: TTLs/limits default to the config values, timestamps fall back to Redis `TIME`; `luaScriptValidation.test.ts` statically checks every script |
 | R20 | L | Unbounded `phraseVecCache` in `semantics/vectorBackend.ts` | done: FIFO-bounded at 4096 via `utils/boundedMap.ts` (`boundedMap.test.ts`) |
 | R23 | L | `pubSubHealth.ts` removes the Redis error loggers | done: re-attach removes only its own listeners (`pubSubHealth.test.ts`) |
 | R15 | L | `app-fallback.js` 3 s watchdog wipes caches on a slow first load | done: waits 10 s, then keeps waiting while the document is loading (max 30 s) (`appFallback.test.ts`) |
