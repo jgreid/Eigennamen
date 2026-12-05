@@ -190,6 +190,11 @@ function initializeSocket(server: HttpServer, expressApp?: ExpressAppWithSockets
     }, SOCKET.CONNECTIONS_CLEANUP_INTERVAL_MS);
     timerSweepIntervalRef.unref();
 
+    // Turn timers live in Redis but fire from in-process timeouts, so a restart
+    // (every deploy) would otherwise leave live games' timers with nothing to
+    // end the turn (R84). Never rejects.
+    void timerService.rearmTimersAfterRestart(createTimerExpireCallback());
+
     // Register socket functions for edge case of no connections yet
     ensureSocketFunctionsRegistered(socketFns);
 

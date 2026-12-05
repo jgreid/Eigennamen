@@ -195,6 +195,7 @@ that has a regression test; the ids point into the frozen ledgers.
 
 - The expiry callback passes the observed `currentTurn` as the expected-team guard to `endTurn`, so a stale expiry that races a reveal/endTurn no-ops instead of double-flipping
 - Expiry is compare-and-delete (Redis-authoritative): each armed timeout is stamped with its `endTime`, and `atomicExpireTimer.lua` signals `EXPIRED` only when the stored timer still matches and isn't paused — a stale timeout that fires after `addTime`/pause/restart can't delete a freshly-extended timer (A11)
+- Timers survive a restart (R84): socket init calls `timerService.rearmTimersAfterRestart`, which scans `timer:*` and re-arms each running timer's local timeout (a past-due one fires at once, through the same compare-and-delete). Any new timer field the re-arm needs must be written by `startTimer`
 
 **Identity & roles**
 
