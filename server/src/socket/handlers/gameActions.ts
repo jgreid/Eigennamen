@@ -22,6 +22,7 @@ import { withTimeout } from '../../utils/timeout';
 import { GAME_ACTION_BUDGETS } from '../../utils/lockBudgets';
 import { saveCompletedGameHistory, handleMatchRoundFinalization } from './gameHandlerUtils';
 import { derivePlayerId } from '../../services/player/publicId';
+import logger from '../../utils/logger';
 
 /** Who is performing the action (human player or bot). */
 export interface GameActor {
@@ -29,6 +30,24 @@ export interface GameActor {
     nickname: string;
     team: Team;
     role?: Role;
+}
+
+/**
+ * Run a follow-up step of an action that has ALREADY committed (R85).
+ *
+ * Once the Lua op has landed, the move is real: a failure in a side effect (timer
+ * restart/stop, match-round finalization, TTL refresh) must neither skip the
+ * remaining steps — above all the game:over broadcast — nor surface to the actor
+ * as an error for a move that went through. Log and carry on.
+ */
+async function afterCommit(roomCode: string, step: string, fn: () => Promise<unknown>): Promise<void> {
+    try {
+        await fn();
+    } catch (error) {
+        logger.error(
+            `Post-commit step "${step}" failed in room ${roomCode}: ${error instanceof Error ? error.message : String(error)}`
+        );
+    }
 }
 
 async function maybeRestartTurnTimer(roomCode: string): Promise<void> {
@@ -60,7 +79,7 @@ export async function applyClue(
         spymaster: { playerId: derivePlayerId(actor.sessionId), nickname: actor.nickname },
     });
 
-    await debouncedRefreshRoomTTL(roomCode);
+    await afterCommit(roomCode, 'refreshTTL', () => debouncedRefreshRoomTTL(roomCode));
     return result;
 }
 
@@ -99,11 +118,11 @@ export async function applyReveal(
     safeEmitToRoom(io, roomCode, SOCKET_EVENTS.GAME_CARD_REVEALED, revealPayload);
 
     if (result.turnEnded && !result.gameOver) {
-        await maybeRestartTurnTimer(roomCode);
+        await afterCommit(roomCode, 'restartTurnTimer', () => maybeRestartTurnTimer(roomCode));
     }
 
     if (result.gameOver) {
-        await getSocketFunctions().stopTurnTimer(roomCode);
+        await afterCommit(roomCode, 'stopTurnTimer', () => getSocketFunctions().stopTurnTimer(roomCode));
 
         // Finalize the match round BEFORE broadcasting GAME_OVER. The client's
         // auto "New game" (frontend/game.ts) fires the moment it receives GAME_OVER
@@ -113,7 +132,7 @@ export async function applyReveal(
         // dropping the ROUND_WIN_BONUS, reusing the round number, and never emitting
         // roundEnded/matchOver. Finalizing first banks the round before any client
         // can react, so the nextRound it triggers sees the corrected state. (N2b)
-        await handleMatchRoundFinalization(io, roomCode);
+        await afterCommit(roomCode, 'finalizeMatchRound', () => handleMatchRoundFinalization(io, roomCode));
 
         const gameOverPayload: Record<string, unknown> = {
             winner: result.winner,
@@ -125,10 +144,10 @@ export async function applyReveal(
         if (result.timerTokens !== undefined) gameOverPayload.timerTokens = result.timerTokens;
         safeEmitToRoom(io, roomCode, SOCKET_EVENTS.GAME_OVER, gameOverPayload);
 
-        await saveCompletedGameHistory(roomCode);
+        await afterCommit(roomCode, 'saveHistory', () => saveCompletedGameHistory(roomCode));
     }
 
-    await debouncedRefreshRoomTTL(roomCode);
+    await afterCommit(roomCode, 'refreshTTL', () => debouncedRefreshRoomTTL(roomCode));
     return result;
 }
 
@@ -145,7 +164,7 @@ export async function applyEndTurn(io: Server, roomCode: string, actor: GameActo
         previousTurn: result.previousTurn,
     });
 
-    await maybeRestartTurnTimer(roomCode);
-    await debouncedRefreshRoomTTL(roomCode);
+    await afterCommit(roomCode, 'restartTurnTimer', () => maybeRestartTurnTimer(roomCode));
+    await afterCommit(roomCode, 'refreshTTL', () => debouncedRefreshRoomTTL(roomCode));
     return result;
 }
