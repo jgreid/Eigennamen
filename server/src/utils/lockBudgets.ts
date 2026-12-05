@@ -32,10 +32,10 @@ export function lockBudgetMs(redisOps: number, extraMs = 0): number {
 }
 
 /**
- * Redis calls in the worst case of `executeGameTransaction`: WATCH + GET + TTL +
- * EXEC per attempt, for every optimistic-lock attempt.
+ * Redis calls in the worst case of `executeGameTransaction`: GET + the
+ * compare-and-set eval per attempt, for every optimistic-lock attempt (R18).
  */
-export const GAME_TRANSACTION_REDIS_OPS = 4 * RETRY_CONFIG.OPTIMISTIC_LOCK.maxRetries;
+export const GAME_TRANSACTION_REDIS_OPS = 2 * RETRY_CONFIG.OPTIMISTIC_LOCK.maxRetries;
 
 /** Total exponential backoff between optimistic-lock attempts. */
 export const GAME_TRANSACTION_BACKOFF_MS = Array.from(

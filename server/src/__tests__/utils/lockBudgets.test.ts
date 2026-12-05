@@ -44,8 +44,9 @@ describe('lock budget arithmetic', () => {
         expect(usable(GAME_LOCK_BUDGETS.CLUE)).toBeGreaterThanOrEqual(2 * REDIS);
     });
 
-    test('transaction paths cover WATCH+GET+TTL+EXEC on every optimistic-lock attempt', () => {
-        expect(GAME_TRANSACTION_REDIS_OPS).toBeGreaterThanOrEqual(12);
+    test('transaction paths cover GET + compare-and-set on every optimistic-lock attempt', () => {
+        // 3 attempts x (GET + CAS eval) since R18 replaced WATCH/MULTI/EXEC
+        expect(GAME_TRANSACTION_REDIS_OPS).toBeGreaterThanOrEqual(6);
         expect(usable(GAME_LOCK_BUDGETS.TRANSACTION)).toBeGreaterThanOrEqual(GAME_TRANSACTION_REDIS_OPS * REDIS);
     });
 

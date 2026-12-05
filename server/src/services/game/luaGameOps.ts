@@ -7,8 +7,7 @@ import { withTimeout, TIMEOUTS } from '../../utils/timeout';
 import { parseJSON, tryParseJSON } from '../../utils/parseJSON';
 import { REDIS_TTL, GAME_HISTORY, RETRY_CONFIG } from '../../config/constants';
 import { GameStateError, ServerError } from '../../errors/GameError';
-import { isWatchError } from '../../utils/isWatchError';
-import { REVEAL_CARD_SCRIPT, END_TURN_SCRIPT, SUBMIT_CLUE_SCRIPT } from '../../scripts';
+import { REVEAL_CARD_SCRIPT, END_TURN_SCRIPT, SUBMIT_CLUE_SCRIPT, COMPARE_AND_SET_GAME_SCRIPT } from '../../scripts';
 
 // Re-export Lua scripts from centralized barrel
 export const OPTIMIZED_REVEAL_SCRIPT: string = REVEAL_CARD_SCRIPT;
@@ -280,10 +279,14 @@ export async function executeLuaScript<T>(
  * Execute a Redis transaction with optimistic locking and retries.
  * Used by operations that don't have a Lua script (e.g., forfeitGame).
  *
- * Uses WATCH/MULTI/EXEC to detect concurrent modifications. If another
- * client modifies the game key between WATCH and EXEC, the transaction
- * is aborted and retried with exponential backoff (up to
- * MAX_TRANSACTION_RETRIES attempts, currently 3).
+ * Reads the game, applies `operation`, then writes through
+ * `compareAndSetGame.lua`, which commits only if the stored JSON is still
+ * exactly what was read. If anything changed in between, the attempt is
+ * retried with exponential backoff (up to MAX_TRANSACTION_RETRIES attempts,
+ * currently 3). This replaced WATCH/MULTI/EXEC (R18): WATCH state is per
+ * connection, and every caller shares one Redis client, so another caller's
+ * EXEC cleared this caller's WATCH and a write to an unrelated watched key
+ * aborted it.
  *
  * **Idempotency**: The `operation` callback may be invoked multiple times
  * on retry. It MUST be safe to re-execute — avoid side effects like
@@ -310,71 +313,44 @@ export async function executeGameTransaction<T>(
 
     /* eslint-disable no-await-in-loop */
     while (retries < MAX_TRANSACTION_RETRIES) {
-        try {
-            await withTimeout(redis.watch(gameKey), TIMEOUTS.REDIS_OPERATION, `${_operationName}-watch`);
+        const gameData = await withTimeout(redis.get(gameKey), TIMEOUTS.REDIS_OPERATION, `${_operationName}-get`);
+        if (!gameData) {
+            throw GameStateError.noActiveGame();
+        }
 
-            const gameData = await withTimeout(redis.get(gameKey), TIMEOUTS.REDIS_OPERATION, `${_operationName}-get`);
-            if (!gameData) {
-                await redis.unwatch().catch(() => {
-                    /* best-effort */
-                });
-                throw GameStateError.noActiveGame();
-            }
+        const game = safeParseGameData(gameData, roomCode);
+        if (!game) {
+            await withTimeout(redis.del(gameKey), TIMEOUTS.REDIS_OPERATION, `${_operationName}-delCorrupted`);
+            throw GameStateError.corrupted(roomCode);
+        }
 
-            const game = safeParseGameData(gameData, roomCode);
-            if (!game) {
-                await redis.unwatch().catch(() => {
-                    /* best-effort */
-                });
-                await withTimeout(redis.del(gameKey), TIMEOUTS.REDIS_OPERATION, `${_operationName}-delCorrupted`);
-                throw GameStateError.corrupted(roomCode);
-            }
+        const result = await operation(game);
 
-            const result = await operation(game);
+        incrementVersion(game);
 
-            incrementVersion(game);
-
-            const currentTTL = await withTimeout(redis.ttl(gameKey), TIMEOUTS.REDIS_OPERATION, `${_operationName}-ttl`);
-            const ttl = currentTTL > 0 ? currentTTL : REDIS_TTL.ROOM;
-
-            const txResult = await withTimeout(
-                redis.multi().set(gameKey, JSON.stringify(game), { EX: ttl }).exec(),
+        const written = Number(
+            await withTimeout(
+                redis.eval(COMPARE_AND_SET_GAME_SCRIPT, {
+                    keys: [gameKey],
+                    arguments: [gameData, JSON.stringify(game), REDIS_TTL.ROOM.toString()],
+                }),
                 TIMEOUTS.REDIS_OPERATION,
-                `${_operationName}-exec`
-            );
+                `${_operationName}-cas`
+            )
+        );
 
-            if (txResult === null) {
-                // WATCH is automatically consumed after exec(), no unwatch needed
-                retries++;
-                if (retries < MAX_TRANSACTION_RETRIES) {
-                    // Exponential backoff to reduce contention
-                    const delay = TRANSACTION_BASE_DELAY_MS * Math.pow(2, retries - 1);
-                    await new Promise((resolve) => setTimeout(resolve, delay));
-                }
-                continue;
-            }
-
+        if (written === 1) {
             return result;
-        } catch (error) {
-            try {
-                await redis.unwatch();
-            } catch {
-                /* don't mask original error */
-            }
-            // node-redis v5 THROWS WatchError from exec() on a dirty WATCH
-            // instead of returning null (the `txResult === null` check above is
-            // ioredis-era and never fires on v5). Treat it as the same retry
-            // condition so a genuine optimistic-lock conflict re-reads and
-            // retries rather than surfacing as a lost write / generic error.
-            if (isWatchError(error)) {
-                retries++;
-                if (retries < MAX_TRANSACTION_RETRIES) {
-                    const delay = TRANSACTION_BASE_DELAY_MS * Math.pow(2, retries - 1);
-                    await new Promise((resolve) => setTimeout(resolve, delay));
-                }
-                continue;
-            }
-            throw error;
+        }
+        if (written === -1) {
+            throw GameStateError.noActiveGame();
+        }
+
+        // The game changed after we read it: re-read and retry with backoff.
+        retries++;
+        if (retries < MAX_TRANSACTION_RETRIES) {
+            const delay = TRANSACTION_BASE_DELAY_MS * Math.pow(2, retries - 1);
+            await new Promise((resolve) => setTimeout(resolve, delay));
         }
     }
     /* eslint-enable no-await-in-loop */

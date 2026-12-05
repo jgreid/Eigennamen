@@ -26,7 +26,12 @@ import * as gameHistoryService from '../../services/gameHistoryService';
 import * as botService from '../../services/botService';
 import { checkValidationRateLimit } from '../../middleware/auth/sessionValidator';
 import { acquire } from '../../utils/distributedLock';
-import { SUBMIT_CLUE_SCRIPT, ATOMIC_SET_ROOM_STATUS_SCRIPT, ATOMIC_EXPIRE_TIMER_SCRIPT } from '../../scripts';
+import {
+    SUBMIT_CLUE_SCRIPT,
+    ATOMIC_SET_ROOM_STATUS_SCRIPT,
+    ATOMIC_EXPIRE_TIMER_SCRIPT,
+    COMPARE_AND_SET_GAME_SCRIPT,
+} from '../../scripts';
 import { DUET_BOARD_CONFIG } from '../../config/constants';
 
 const CONNECT_TIMEOUT_MS = 20000;
@@ -780,7 +785,37 @@ describe('Real-Redis Lua script integration', () => {
         });
     });
 
-    describe('WATCH/MULTI optimistic-lock retry (B3)', () => {
+    describe('compareAndSetGame.lua (R18)', () => {
+        const cas = (key: string, expected: string, next: string, fallback = '86400') =>
+            getRedis().eval(COMPARE_AND_SET_GAME_SCRIPT, { keys: [key], arguments: [expected, next, fallback] });
+
+        it('writes when the stored value is unchanged and keeps the remaining TTL', async () => {
+            const key = `cas:${freshRoomCode()}`;
+            await getRedis().set(key, '{"v":1}', { EX: 500 });
+            expect(await cas(key, '{"v":1}', '{"v":2}')).toBe(1);
+            expect(await getRedis().get(key)).toBe('{"v":2}');
+            const ttl = await getRedis().ttl(key);
+            expect(ttl).toBeGreaterThan(400);
+            expect(ttl).toBeLessThanOrEqual(500);
+        });
+
+        it('applies the fallback TTL when the key has none (never persists forever)', async () => {
+            const key = `cas:${freshRoomCode()}`;
+            await getRedis().set(key, 'a');
+            expect(await cas(key, 'a', 'b', '123')).toBe(1);
+            expect(await getRedis().ttl(key)).toBeGreaterThan(100);
+        });
+
+        it('refuses (0) when the value changed and (-1) when the key is gone', async () => {
+            const key = `cas:${freshRoomCode()}`;
+            await getRedis().set(key, 'new', { EX: 60 });
+            expect(await cas(key, 'old', 'mine')).toBe(0);
+            expect(await getRedis().get(key)).toBe('new');
+            expect(await cas(`${key}:missing`, 'old', 'mine')).toBe(-1);
+        });
+    });
+
+    describe('optimistic-lock retry (B3; compare-and-set since R18)', () => {
         it('retries a dirty WATCH conflict and still commits the mutation', async () => {
             const code = freshRoomCode();
             await roomService.createRoom(code, 'host-1', { nickname: 'Host' });
@@ -794,12 +829,12 @@ describe('Real-Redis Lua script integration', () => {
                 async (g) => {
                     calls++;
                     if (calls === 1) {
-                        // Dirty the WATCHed key AFTER watch()+get() but before exec().
-                        // node-redis v5 makes exec() throw WatchError; the fix must
-                        // treat that as the retry signal (pre-fix it propagated and
-                        // the write was lost).
-                        const raw = (await redis.get(gameKey)) as string;
-                        await redis.set(gameKey, raw);
+                        // A concurrent writer changes the game after our read but
+                        // before our write; the compare-and-set must refuse it and
+                        // retry on fresh state rather than lose either write.
+                        const raw = JSON.parse((await redis.get(gameKey)) as string);
+                        raw.blueScore = (raw.blueScore ?? 0) + 5;
+                        await redis.set(gameKey, JSON.stringify(raw), { EX: 3600 });
                     }
                     g.redScore = (g.redScore ?? 0) + 1;
                     return g.redScore;
@@ -811,6 +846,7 @@ describe('Real-Redis Lua script integration', () => {
             expect(result).toBe(1);
             const after = await gameService.getGame(code);
             expect(after?.redScore).toBe(1); // committed exactly once, not lost
+            expect(after?.blueScore).toBe(5); // the concurrent write survived too
         });
 
         it('throws concurrent-modification when every attempt hits a dirty WATCH', async () => {
@@ -824,14 +860,69 @@ describe('Real-Redis Lua script integration', () => {
                 executeGameTransaction(
                     gameKey,
                     async (g) => {
-                        const raw = (await redis.get(gameKey)) as string;
-                        await redis.set(gameKey, raw); // dirty on every attempt
+                        const raw = JSON.parse((await redis.get(gameKey)) as string);
+                        raw.blueScore = (raw.blueScore ?? 0) + 1; // a real change on every attempt
+                        await redis.set(gameKey, JSON.stringify(raw), { EX: 3600 });
                         g.redScore = (g.redScore ?? 0) + 1;
                         return g.redScore;
                     },
                     'b3-exhaust'
                 )
             ).rejects.toThrow(/concurrent/i);
+        });
+
+        // R18: WATCH state is per connection and every caller shares one client,
+        // so a write to ANOTHER room's watched game key used to abort this
+        // transaction (spurious retries, and concurrent-modification under load).
+        it("is not disturbed by writes to another in-flight transaction's game", async () => {
+            const codeA = freshRoomCode();
+            const codeB = freshRoomCode();
+            for (const code of [codeA, codeB]) {
+                await roomService.createRoom(code, `host-${code}`, { nickname: 'Host' });
+                await gameService.createGame(code, { gameMode: 'classic', seed: `${code}-r18` });
+            }
+            const keyA = `room:${codeA}:game`;
+            const keyB = `room:${codeB}:game`;
+            const redis = getRedis();
+
+            let releaseB: () => void = () => undefined;
+            const bHolding = new Promise<void>((resolve) => (releaseB = resolve));
+            let bStarted: () => void = () => undefined;
+            const bReady = new Promise<void>((resolve) => (bStarted = resolve));
+
+            // B reads its game and parks inside its operation.
+            const txB = executeGameTransaction(
+                keyB,
+                async (g) => {
+                    bStarted();
+                    await bHolding;
+                    g.redScore = (g.redScore ?? 0) + 1;
+                    return g.redScore;
+                },
+                'r18-b'
+            );
+            await bReady;
+
+            let callsA = 0;
+            const resultA = await executeGameTransaction(
+                keyA,
+                async (g) => {
+                    callsA++;
+                    // Touch B's key (as a TTL refresh or another writer would).
+                    await redis.expire(keyB, 3600);
+                    g.blueScore = (g.blueScore ?? 0) + 1;
+                    return g.blueScore;
+                },
+                'r18-a'
+            );
+            releaseB();
+            const resultB = await txB;
+
+            expect(callsA).toBe(1); // no spurious retry
+            expect(resultA).toBe(1);
+            expect(resultB).toBe(1);
+            expect((await gameService.getGame(codeA))?.blueScore).toBe(1);
+            expect((await gameService.getGame(codeB))?.redScore).toBe(1);
         });
     });
 
