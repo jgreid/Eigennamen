@@ -15,6 +15,7 @@ import { startMemoryMonitoring, stopMemoryMonitoring } from './middleware/timing
 import { pruneStaleMetrics } from './utils/metrics';
 import { warmSemanticBackend } from './bots/semantics/selectBackend';
 import logger from './utils/logger';
+import { createShutdownHandler } from './shutdown';
 
 const PORT: number = getEnvInt('PORT', 3000) ?? 3000;
 
@@ -83,81 +84,31 @@ async function startServer(): Promise<void> {
             metricsPruneTimer.unref();
         });
 
-        // Graceful shutdown (guarded against duplicate signals)
-        let isShuttingDown = false;
-        const shutdown = async (signal: string): Promise<void> => {
-            if (isShuttingDown) {
-                logger.info(`${signal} received, shutdown already in progress`);
-                return;
-            }
-            isShuttingDown = true;
-            logger.info(`${signal} received, shutting down gracefully`);
+        // Graceful shutdown (guarded against duplicate signals; R81: the
+        // force-exit timer is armed before any cleanup step can throw or hang)
+        const shutdown = createShutdownHandler({
+            server,
+            stopMemoryMonitoring,
+            cleanupAllTimers: () => timerService.cleanupAllTimers(),
+            cleanupSocketModule,
+            disconnectRedis,
+            exit: (code) => process.exit(code),
+        });
 
-            // Stop memory monitoring
-            stopMemoryMonitoring();
-
-            // Clean up all active timers first (prevents pending callbacks)
-            timerService.cleanupAllTimers();
-            logger.info('All timers cleaned up');
-
-            // Clean up socket module (notify clients, drain, disconnect)
-            await cleanupSocketModule();
-
-            // Stop accepting new connections
-            server.close(async () => {
-                logger.info('HTTP server closed');
-
-                try {
-                    // Close connections with individual timeouts to prevent hanging
-                    const disconnectWithTimeout = (fn: () => Promise<unknown>, name: string, ms: number) =>
-                        Promise.race([
-                            fn().then(() => logger.info(`${name} disconnected`)),
-                            new Promise<void>((resolve) =>
-                                setTimeout(() => {
-                                    logger.warn(`${name} disconnect timed out after ${ms}ms`);
-                                    resolve();
-                                }, ms)
-                            ),
-                        ]);
-
-                    await disconnectWithTimeout(disconnectRedis, 'Redis', 3000);
-                } catch (error) {
-                    logger.error('Error during cleanup:', error);
-                }
-
-                process.exit(0);
-            });
-
-            // Destroy any still-open connections so server.close()'s callback
-            // actually fires. cleanupSocketModule() above has already gracefully
-            // drained the Socket.io clients, but a long-lived HTTP response — most
-            // notably the admin SSE stats stream (`/health` / admin stream) — keeps
-            // its socket open indefinitely and would otherwise block close() until
-            // Fly's SIGKILL, skipping the clean Redis disconnect. (B14)
-            server.closeAllConnections();
-
-            // Force exit after timeout (kept below fly.toml's kill_timeout=15s so
-            // this fires before Fly SIGKILLs the machine).
-            setTimeout(() => {
-                logger.error('Forced shutdown after timeout');
-                process.exit(1);
-            }, 10000);
-        };
-
-        process.on('SIGTERM', () => shutdown('SIGTERM'));
-        process.on('SIGINT', () => shutdown('SIGINT'));
+        process.on('SIGTERM', () => void shutdown('SIGTERM'));
+        process.on('SIGINT', () => void shutdown('SIGINT'));
 
         // Handle uncaught errors
         process.on('uncaughtException', (error: Error) => {
             logger.error('Uncaught exception:', error);
-            shutdown('UNCAUGHT_EXCEPTION');
+            void shutdown('UNCAUGHT_EXCEPTION');
         });
 
         process.on('unhandledRejection', (reason: unknown, promise: Promise<unknown>) => {
             logger.error('Unhandled rejection', { promise, reason });
             // In production, terminate on unhandled rejections to avoid corrupted state
             if (isProduction()) {
-                shutdown('UNHANDLED_REJECTION');
+                void shutdown('UNHANDLED_REJECTION');
             }
         });
     } catch (error) {

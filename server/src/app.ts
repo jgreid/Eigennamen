@@ -310,12 +310,11 @@ app.use(
 
 // Health check routes (readiness, liveness, metrics)
 // Mounted before static files so /health/* is handled by the router.
-// /health/metrics and /health/metrics/prometheus verify ADMIN_PASSWORD with a
-// full scrypt derivation per request in production; without a limiter they
-// were an unbounded online brute-force surface and a cheap CPU-exhaustion
-// vector (the /health, /ready, /live probes stay unthrottled for load
-// balancers). Same limiter /metrics already uses (R2).
-app.use('/health/metrics', strictLimiter);
+// The metrics routes carry strictLimiter themselves (R2, R80): they verify
+// ADMIN_PASSWORD with a full scrypt derivation per request, and the router is
+// ALSO mounted at /api/health, where an app-level '/health/metrics' limiter
+// never applied. The /health, /ready, /live probes stay unthrottled for load
+// balancers.
 app.use('/health', healthRoutes);
 
 // OpenAPI/Swagger documentation (accessible at /api-docs)

@@ -29,6 +29,12 @@ const mockGetRedisMemoryInfo = jest.fn().mockResolvedValue({
     alert: null,
 });
 
+// The metrics routes carry strictLimiter themselves (R80); its throttling is
+// covered in app.test.ts and rateLimit.test.ts, so pass through here.
+jest.mock('../../middleware/rateLimit', () => ({
+    strictLimiter: (_req: unknown, _res: unknown, next: () => void) => next(),
+}));
+
 jest.mock('../../config/redis', () => ({
     getRedis: jest.fn(() => ({})),
     isRedisHealthy: (...args) => mockIsRedisHealthy(...args),
