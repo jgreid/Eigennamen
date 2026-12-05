@@ -3,6 +3,7 @@ import type { RedisClient } from '../types';
 import { getRedis } from '../config/redis';
 import logger from '../utils/logger';
 import { withTimeout, TIMEOUTS } from '../utils/timeout';
+import { TIMER_START_LOCK_MS, TIMER_LOCK_RETRIES } from '../utils/lockBudgets';
 import { TIMER, REDIS_TTL } from '../config/constants';
 import { tryParseJSON } from '../utils/parseJSON';
 import { ValidationError } from '../errors/GameError';
@@ -276,7 +277,7 @@ export async function startTimer(
         // their worst case, or withLock releases the lock and rejects the caller
         // while the still-running Redis call can commit afterward. See
         // docs/HARDENING_PLAN.md P0-3.
-        { lockTimeout: TIMEOUTS.TIMER_OPERATION * 2 + 1000, maxRetries: 5 }
+        { lockTimeout: TIMER_START_LOCK_MS, maxRetries: TIMER_LOCK_RETRIES }
     );
 }
 

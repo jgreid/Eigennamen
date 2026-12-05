@@ -51,7 +51,6 @@ export const RESERVED_NAMES = SHARED_RESERVED_NAMES;
 export const LOCKS = {
     SPYMASTER_ROLE: 5, // Lock for spymaster role assignment
     HOST_TRANSFER: 3, // Lock for host transfer (reduced from 10s - DB ops are fast)
-    TIMER_RESTART: 5, // Lock for timer restart
     CARD_REVEAL: 15, // Lock for card reveal operation (longer due to retry logic)
     GAME_CREATE: 10, // Lock for game creation
 } as const;

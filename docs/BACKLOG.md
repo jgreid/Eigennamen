@@ -19,7 +19,7 @@ ledger ids, so never renumber. Severity: H / M / L.
 
 | Id | Sev | Item | Status |
 | -- | --- | ---- | ------ |
-| R17 | M | Lock budgets shorter than the inner operation (P0-3 invariant) | game paths, player-role handlers and `botService` done (`utils/lockBudgets.ts`, pinned by `lockBudgets.test.ts`); R17c: audit the remaining `withLock` sites (disconnect, reconnection, player cleanup, timer, `player/queries.ts` role reset) the same way |
+| R17 | M | Lock budgets shorter than the inner operation (P0-3 invariant) | done: every `withLock` site is derived from or checked against `utils/lockBudgets.ts`. R17c sized the turn-timer locks (`timer:`, `timer-expire:` now covers endTurn's whole outer budget, `timer-restart:` was a flat 5s for work that waits on the `timer:` lock) and the disconnect `host-transfer:` lock (5 ops, not 3); the reconnect, cleanup and role-reset sites already covered their single/double ops (`lockBudgets.test.ts`, `disconnectHandler.test.ts`) |
 | R18 | M | WATCH/MULTI transactions share one Redis connection, so isolation is not guaranteed; move the five WATCH paths into Lua | done for the game transactions (forfeit/abandon/pause/resume/finalize): `executeGameTransaction` commits via `compareAndSetGame.lua` (`luaScripts.test.ts` isolation test). Remaining: `updatePlayer`'s WATCH fallback, used only when its Lua call fails |
 | R80 | M | `/api/health/metrics` and `/api/health/metrics/prometheus` (healthRoutes is also mounted under `/api`) skipped R2's strict limiter, so the scrypt-verified admin password could be brute-forced at the 100/min API rate | done: `strictLimiter` sits on the metrics routes themselves (`app.test.ts`) |
 | R81 | M | Graceful shutdown armed its force-exit timer only after `cleanupSocketModule()` resolved; a throw or hang there left the process up (no Redis disconnect) until Fly's SIGKILL. Production also calls shutdown on every unhandled rejection | done: extracted to `src/shutdown.ts`, timer armed first, each step isolated (`shutdown.test.ts`) |
@@ -103,6 +103,10 @@ Prioritised in [REVIEW_2026-09.md §4.2](REVIEW_2026-09.md) and
 [FEATURE_ROADMAP.md](FEATURE_ROADMAP.md). Suggested first: I1 daily seeded puzzle + I2
 shareable result card, then I3 "why this clue" coaching and I4 adaptive teammate
 modelling, then I8 room deep links and I7 PWA install polish.
+
+| Id | Sev | Item | Status |
+| -- | --- | ---- | ------ |
+| R83 | L | Product question: observers see the unmasked board but can post to room-wide chat (and spymasters can chat with their team), so the key can leak by chat. Real-table rules forbid it; the app relies on etiquette. Options: block observer room chat while a game is live, or leave as is | open (needs a product decision) |
 
 ## Done log
 

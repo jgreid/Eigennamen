@@ -156,7 +156,6 @@ export interface ValidationConfig {
 export interface LockConfig {
     SPYMASTER_ROLE: number;
     HOST_TRANSFER: number;
-    TIMER_RESTART: number;
     CARD_REVEAL: number;
     GAME_CREATE: number;
 }

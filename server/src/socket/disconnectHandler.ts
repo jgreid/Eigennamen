@@ -4,10 +4,18 @@ import type { GameSocket } from './rateLimitHandler';
 import type { TimerInfo } from './socketFunctionProvider';
 
 import logger from '../utils/logger';
-import { SOCKET_EVENTS, LOCKS, SESSION_SECURITY, ERROR_CODES } from '../config/constants';
+import { SOCKET_EVENTS, SESSION_SECURITY, ERROR_CODES } from '../config/constants';
 import { safeEmitToRoom } from './safeEmit';
 import { withTimeout, TIMEOUTS } from '../utils/timeout';
 import { withLock } from '../utils/distributedLock';
+import {
+    TIMER_EXPIRE_LOCK_MS,
+    TIMER_RESTART_LOCK_MS,
+    TIMER_RESTART_BUDGET_MS,
+    TIMER_EXPIRY_LOCK_RETRIES,
+    HOST_TRANSFER_LOCK_MS,
+    HOST_TRANSFER_LOCK_RETRIES,
+} from '../utils/lockBudgets';
 import * as gameService from '../services/gameService';
 import * as roomService from '../services/roomService';
 import * as playerService from '../services/playerService';
@@ -73,13 +81,12 @@ function createTimerExpireCallback(
                         }
                     },
                     // Budget the lock for the slowest realistic inner work: getGame
-                    // (TIMEOUTS.REDIS_OPERATION) plus endTurn, which acquires its own
-                    // reveal lock (LOCKS.CARD_REVEAL). The old 5000ms gave the callback
-                    // only 4500ms (lockTimeout - 500), far under endTurn's 15s reveal
-                    // lock — so a slow endTurn would abort/release this lock while it
-                    // committed the turn flip in the background with NO broadcast and
-                    // no timer restart (clients stuck on the wrong turn). B2 / P0-3.
-                    { lockTimeout: TIMEOUTS.REDIS_OPERATION + LOCKS.CARD_REVEAL * 1000 + 1000, maxRetries: 3 }
+                    // plus endTurn's full outer budget (acquiring AND holding the
+                    // reveal lock). Undersized, a slow endTurn would abort/release
+                    // this lock while it committed the turn flip in the background
+                    // with NO broadcast and no timer restart (clients stuck on the
+                    // wrong turn). B2 / P0-3; derived from lockBudgets since R17c.
+                    { lockTimeout: TIMER_EXPIRE_LOCK_MS, maxRetries: TIMER_EXPIRY_LOCK_RETRIES }
                 );
             } catch (lockError) {
                 // If lock acquisition fails, another instance is handling this expiration
@@ -144,10 +151,12 @@ function createTimerExpireCallback(
                                     `Timer restarted for room ${roomCode}, new turn: ${currentGame.currentTurn}`
                                 );
                             },
-                            { lockTimeout: LOCKS.TIMER_RESTART * 1000, maxRetries: 3 }
+                            // getRoom + getGame + startTurnTimer (which waits for and
+                            // holds the timer: lock) — R17c.
+                            { lockTimeout: TIMER_RESTART_LOCK_MS, maxRetries: TIMER_EXPIRY_LOCK_RETRIES }
                         );
                     })(),
-                    TIMEOUTS.SOCKET_HANDLER,
+                    TIMER_RESTART_BUDGET_MS,
                     `timer-restart-${roomCode}`
                 ).catch((err) => {
                     // Lock contention, timeout, or Redis failure — non-critical
@@ -356,16 +365,14 @@ async function handleDisconnect(
                                 }
                             }
                         },
-                        // The locked callback runs three sequential REDIS_OPERATION-
-                        // budgeted calls (getPlayer + getPlayersInRoom +
-                        // atomicHostTransfer). LOCKS.HOST_TRANSFER (3s) gave the
-                        // callback only 2500ms — under even one of them — so a slow
-                        // Redis could abort/release the lock while atomicHostTransfer
-                        // committed a host change in the background with no
-                        // room:hostChanged broadcast. Size it to cover all three. B2.
+                        // getPlayer + getPlayersInRoom (up to three calls) +
+                        // atomicHostTransfer. Undersized, a slow Redis could
+                        // abort/release the lock while atomicHostTransfer committed a
+                        // host change in the background with no room:hostChanged
+                        // broadcast. B2; derived from lockBudgets since R17c.
                         // (LOCKS.HOST_TRANSFER still bounds the single-op manual locks
                         // in services/room/membership.ts, which is correct there.)
-                        { lockTimeout: 3 * TIMEOUTS.REDIS_OPERATION + 1000, maxRetries: 5 }
+                        { lockTimeout: HOST_TRANSFER_LOCK_MS, maxRetries: HOST_TRANSFER_LOCK_RETRIES }
                     );
                 } catch (hostTransferError) {
                     // If lock acquisition fails, another instance is handling this transfer
