@@ -39,6 +39,7 @@ ledger ids, so never renumber. Severity: H / M / L.
 | Id | Sev | Item | Status |
 | -- | --- | ---- | ------ |
 | R78 | M | Jest `coverageThreshold` sits inside each project config, where Jest ignores it ("not supported in an individual project configuration"), so the documented 80/75/85/80 and 70 thresholds are not enforced | done: moved to the root as ratchets (backend 87/77/84/88, frontend 87/72/78/89) |
+| R79 | M | Full E2E suite flaked intermittently ("mp-indicator never goes active" in multiplayer specs). Root cause: every browser context comes from 127.0.0.1, so `room:create`'s per-IP cap (5/min x 3 = 15) tripped; `NODE_ENV=test` logs errors only, which hid the rate-limit warnings | done: `SOCKET_IP_RATE_LIMIT_MULTIPLIER` knob (default 3, min 1; `rateLimit.test.ts`), raised in the E2E job and Playwright `webServer`, E2E server logs at warn and uploads on failure. Residual: `bot-lifecycle.spec.js` 'each take their first action' flaked once in a full local run (passes 6/6 alone); watch it |
 | N27b | L | Frontend test suites (`src/__tests__/frontend/**`) are still not type-checked; add a config extending `tsconfig.frontend.json` | open |
 | R76 | L | `GameState.history` entries don't satisfy `gameHistory`'s `HistoryEntry` (forfeit `winner` is `null` vs `undefined`); tests cast around it in `luaScripts.test.ts` | open |
 | R77 | L | Duet `'green'` cards are outside the `CardType` union (see `luaGameOps.ts:135`); tests cast | open |

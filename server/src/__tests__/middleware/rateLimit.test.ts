@@ -293,6 +293,50 @@ describe('Rate Limit Middleware', () => {
                 // Some calls should have been blocked due to IP limit
                 expect(mockLogger.warn).toHaveBeenCalledWith(expect.stringContaining('IP rate limit exceeded'));
             });
+
+            // Distinct sockets from one IP, each sending once, so only the per-IP
+            // layer can block. Returns how many of `n` calls were let through.
+            const allowedFromOneIp = (createLimiter: typeof createSocketRateLimiter, n: number): number => {
+                const limiter = createLimiter({ 'ev:x': { window: 60000, max: 2 } });
+                const middleware = limiter.getLimiter('ev:x');
+                let allowed = 0;
+                for (let i = 0; i < n; i++) {
+                    middleware({ id: `mult-socket-${i}`, clientIP: '10.0.0.9' }, {}, (err?: Error) => {
+                        if (!err) allowed++;
+                    });
+                }
+                return allowed;
+            };
+
+            const withMultiplier = (value: string | undefined): typeof createSocketRateLimiter => {
+                const orig = process.env.SOCKET_IP_RATE_LIMIT_MULTIPLIER;
+                if (value === undefined) delete process.env.SOCKET_IP_RATE_LIMIT_MULTIPLIER;
+                else process.env.SOCKET_IP_RATE_LIMIT_MULTIPLIER = value;
+                try {
+                    let create: typeof createSocketRateLimiter = createSocketRateLimiter;
+                    jest.isolateModules(() => {
+                        create = require('../../middleware/rateLimit').createSocketRateLimiter;
+                    });
+                    return create;
+                } finally {
+                    if (orig === undefined) delete process.env.SOCKET_IP_RATE_LIMIT_MULTIPLIER;
+                    else process.env.SOCKET_IP_RATE_LIMIT_MULTIPLIER = orig;
+                }
+            };
+
+            it('caps one IP at 3x the per-socket limit by default', () => {
+                expect(allowedFromOneIp(withMultiplier(undefined), 20)).toBe(6);
+            });
+
+            it('honours SOCKET_IP_RATE_LIMIT_MULTIPLIER (single-IP E2E harness)', () => {
+                expect(allowedFromOneIp(withMultiplier('50'), 120)).toBe(100);
+            });
+
+            it('clamps a zero/negative/garbage multiplier instead of disabling the IP layer', () => {
+                expect(allowedFromOneIp(withMultiplier('0'), 20)).toBe(2);
+                expect(allowedFromOneIp(withMultiplier('-4'), 20)).toBe(2);
+                expect(allowedFromOneIp(withMultiplier('abc'), 20)).toBe(6);
+            });
         });
 
         describe('Global IP Rate Limiting', () => {
