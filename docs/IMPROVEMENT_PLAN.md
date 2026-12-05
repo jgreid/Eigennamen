@@ -1,5 +1,7 @@
 # Improvement Plan — July 2026 Follow-up Review
 
+> **Frozen (2026-12-05).** This ledger is history. Open items now live in [BACKLOG.md](BACKLOG.md); keep this file only so ids cited in code stay resolvable. Do not add new items here.
+
 This is the tracked improvement plan from the second codebase-wide review, conducted 2026-07-05 against `main` at `53be238` (post-PR #497). It is the companion to **[HARDENING_PLAN.md](HARDENING_PLAN.md)**: that document tracks the first review's findings (Phases 0–1 shipped, Phases 2–3 planned); this one tracks everything the second review found that the first one missed or that was introduced since. Nothing here duplicates a HARDENING_PLAN item — where an item interacts with one (e.g. P2-2 timers, P3-1 decomposition), the dependency is called out explicitly.
 
 **Status of this document:** most items have shipped — each fixed item's header is marked **FIXED** with a resolution note. Still open: B8, B15, C7, C9, D5, D7, E1, plus the partially-done B5, E2, and E4. Treat each item's status marker as the source of truth, and update it in the same PR that closes the item, mirroring HARDENING_PLAN.md's convention.
