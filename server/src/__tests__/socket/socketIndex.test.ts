@@ -91,6 +91,8 @@ jest.mock('../../services/timerService', () => ({
     }),
     stopTimer: jest.fn().mockResolvedValue(undefined),
     getTimerStatus: jest.fn().mockResolvedValue(null),
+    rearmTimersAfterRestart: jest.fn().mockResolvedValue(0),
+    sweepStaleTimers: jest.fn(),
 }));
 
 // Mock handlers
@@ -141,6 +143,16 @@ describe('Socket Index Module', () => {
             const result = socketMod.initializeSocket(server);
             expect(result).toBeDefined();
             expect(result.constructor.name).toBe('Server');
+            socketMod.cleanupSocketModule();
+        });
+
+        test('re-arms turn timers that survived a restart (R84)', () => {
+            jest.resetModules();
+            const timerService = require('../../services/timerService');
+            const socketMod = require('../../socket/index');
+            socketMod.initializeSocket(server);
+            expect(timerService.rearmTimersAfterRestart).toHaveBeenCalledTimes(1);
+            expect(typeof timerService.rearmTimersAfterRestart.mock.calls[0][0]).toBe('function');
             socketMod.cleanupSocketModule();
         });
 

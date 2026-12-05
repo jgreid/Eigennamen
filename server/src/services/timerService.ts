@@ -574,6 +574,99 @@ export async function hasActiveTimer(roomCode: string): Promise<boolean> {
     return status !== null && !status.expired;
 }
 
+// Shape of a stored timer that rearmTimersAfterRestart needs to re-arm it.
+const storedTimerSchema = z.object({
+    roomCode: z.string().min(1),
+    endTime: z.number(),
+    paused: z.boolean().optional(),
+});
+
+/** Cap on how many stored timers one startup re-arm pass inspects. */
+const REARM_SCAN_CAP = LOCAL_TIMERS_MAX_SIZE;
+
+/**
+ * Re-arm local timeouts for turn timers that survived a restart (R84).
+ *
+ * The authoritative timer lives in Redis, but the timeout that ends the turn is
+ * an in-process setTimeout. A deploy or crash restart therefore left every live
+ * game's timer in Redis with nothing to fire it: the client countdown reached
+ * zero and the turn never ended (the stale sweep only walks `localTimers`, which
+ * starts empty). On startup we scan `timer:*`, and for each running timer arm a
+ * timeout for its remaining time (immediately if it is already past due). The
+ * timeout goes through the same compare-and-delete expiry as any other, so a
+ * timer that is restarted, extended or stopped in the meantime is not disturbed.
+ * Paused timers are left alone: resume arms them.
+ *
+ * Never rejects: a failure here must not stop the server from starting.
+ * Returns the number of timers re-armed.
+ */
+export async function rearmTimersAfterRestart(onExpire?: TimerExpireCallback): Promise<number> {
+    let rearmed = 0;
+    try {
+        const redis: RedisClient = getRedis();
+        if (!redis.scanIterator) {
+            return 0;
+        }
+        let scanned = 0;
+        for await (const page of redis.scanIterator({ MATCH: `${TIMER_KEY_PREFIX}*`, COUNT: 100 })) {
+            const keys = (Array.isArray(page) ? page : [page]).slice(0, REARM_SCAN_CAP - scanned);
+            scanned += keys.length;
+            // One page of reads in parallel (node-redis pipelines them).
+            const raws = await Promise.all(keys.map((key) => readStoredTimer(redis, key)));
+            keys.forEach((key, i) => {
+                if (rearmTimerFromKey(key, raws[i] ?? null, onExpire)) {
+                    rearmed++;
+                }
+            });
+            if (scanned >= REARM_SCAN_CAP) {
+                logger.warn(`Timer re-arm stopped at the ${REARM_SCAN_CAP}-key scan cap`);
+                break;
+            }
+        }
+    } catch (error) {
+        logger.error('Failed to re-arm turn timers after restart:', error);
+    }
+    if (rearmed > 0) {
+        logger.info(`Re-armed ${rearmed} turn timer(s) that survived a restart`);
+    }
+    setGauge(METRIC_NAMES.ACTIVE_TIMERS, localTimers.size);
+    return rearmed;
+}
+
+async function readStoredTimer(redis: RedisClient, key: string): Promise<string | null> {
+    try {
+        return await withTimeout(redis.get(key), TIMEOUTS.TIMER_OPERATION, `rearmTimer-get-${key}`);
+    } catch (error) {
+        logger.warn(`Could not read stored timer ${key}: ${(error as Error).message}`);
+        return null;
+    }
+}
+
+function rearmTimerFromKey(key: string, raw: string | null, onExpire?: TimerExpireCallback): boolean {
+    if (!raw) return false;
+    let parsed: z.infer<typeof storedTimerSchema>;
+    try {
+        parsed = storedTimerSchema.parse(JSON.parse(raw));
+    } catch {
+        logger.warn(`Skipping unreadable stored timer ${key}`);
+        return false;
+    }
+    const roomCode = key.slice(TIMER_KEY_PREFIX.length);
+    // A paused timer is armed by resume; one this instance already armed
+    // (a game started between boot and this pass) is left as it is.
+    if (parsed.paused || parsed.roomCode !== roomCode || localTimers.has(roomCode)) {
+        return false;
+    }
+    const delay = Math.max(0, parsed.endTime - Date.now());
+    const timeoutId = setTimeout(createTimerExpirationCallback(roomCode, parsed.endTime, onExpire), delay);
+    localTimers.set(roomCode, {
+        ...(JSON.parse(raw) as TimerState),
+        timeoutId,
+        onExpire,
+    });
+    return true;
+}
+
 /**
  * Remove stale entries from the localTimers map.
  *
