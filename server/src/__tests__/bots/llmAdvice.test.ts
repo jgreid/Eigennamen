@@ -21,8 +21,10 @@ import {
     llmAdviceConfig,
     proposeClues,
     rankGuesses,
+    readProposals,
     resetLLMClientForTests,
 } from '../../bots/llm/llmAdvice';
+import { withLLMProposalReads } from '../../bots/semantics/backend';
 
 const skill = (over: Partial<SkillParams> = {}): SkillParams => ({
     temperature: 0,
@@ -73,7 +75,7 @@ beforeEach(() => {
 });
 
 describe('config gates', () => {
-    const VARS = ['BOT_LLM_MODEL', 'BOT_LLM_MODEL_SPYMASTER', 'BOT_LLM_MODEL_CLICKER'] as const;
+    const VARS = ['BOT_LLM_MODEL', 'BOT_LLM_MODEL_SPYMASTER', 'BOT_LLM_MODEL_CLICKER', 'BOT_LLM_EFFORT'] as const;
     const prev: Record<string, string | undefined> = {};
     beforeEach(() => {
         for (const v of VARS) {
@@ -92,7 +94,35 @@ describe('config gates', () => {
         expect(isLLMAdviceEnabled()).toBe(false);
         process.env.BOT_LLM_MODEL = 'claude-sonnet-5';
         expect(isLLMAdviceEnabled()).toBe(true);
-        expect(llmAdviceConfig()).toEqual({ model: 'claude-sonnet-5', timeoutMs: 8000 });
+        expect(llmAdviceConfig()).toEqual({ model: 'claude-sonnet-5', timeoutMs: 8000, effort: 'low' });
+    });
+
+    it('sends low effort by default, honours BOT_LLM_EFFORT, and skips models that reject effort', async () => {
+        process.env.BOT_LLM_MODEL = 'claude-haiku-5-5';
+        expect(llmAdviceConfig().effort).toBe('low');
+        process.env.BOT_LLM_EFFORT = 'medium';
+        expect(llmAdviceConfig().effort).toBe('medium');
+        process.env.BOT_LLM_EFFORT = 'off';
+        expect(llmAdviceConfig().effort).toBeUndefined();
+        delete process.env.BOT_LLM_EFFORT;
+        for (const old of ['claude-haiku-4-5', 'claude-sonnet-4-5', 'claude-3-5-haiku', 'claude-opus-4-1']) {
+            process.env.BOT_LLM_MODEL = old;
+            expect(llmAdviceConfig().effort).toBeUndefined();
+        }
+        for (const current of ['claude-sonnet-5-5', 'claude-opus-4-8', 'claude-sonnet-4-6']) {
+            process.env.BOT_LLM_MODEL = current;
+            expect(llmAdviceConfig().effort).toBe('low');
+        }
+
+        // The effort reaches the request as output_config, with token headroom.
+        mockCreate.mockResolvedValue(reply({ scores: { BEAR: 0.9 } }));
+        await rankGuesses(clickerView('animal', 1), { ...CFG, effort: 'low' });
+        const params = mockCreate.mock.calls[0][0] as { output_config?: unknown; max_tokens: number };
+        expect(params.output_config).toEqual({ effort: 'low' });
+        expect(params.max_tokens).toBeGreaterThanOrEqual(4000);
+        mockCreate.mockClear();
+        await rankGuesses(clickerView('animal', 1), CFG);
+        expect((mockCreate.mock.calls[0][0] as Record<string, unknown>).output_config).toBeUndefined();
     });
 
     it('per-seat overrides beat the base model; unset seats fall back', () => {
@@ -344,5 +374,142 @@ describe('embedding spymaster with LLM proposals', () => {
         const s = skill();
         const action = makeEmbeddingSpymaster(s, synthetic).chooseClue(spymasterView(), ctx(s));
         expect(action).toEqual({ kind: 'clue', word: 'WOODS', number: 1 });
+    });
+});
+
+describe('readProposals (blind guesser read of proposals)', () => {
+    const words = ['WIZARD', 'SCHOOL', 'CAR', 'ALIEN', 'TREE'];
+    const revealed = [false, false, false, false, true];
+
+    it('returns full-board rows per asked clue, normalized and clamped, and sends no key', async () => {
+        mockCreate.mockResolvedValue(
+            reply({
+                reads: {
+                    hogwarts: { wizard: 0.95, SCHOOL: 1.4, CAR: 0, ALIEN: -2, INVENTED: 0.9 },
+                    NOTASKED: { WIZARD: 1, SCHOOL: 1, CAR: 1, ALIEN: 1 },
+                    // Missing ALIEN: an omission could hide a hot assassin, so the row is dropped.
+                    BROOM: { WIZARD: 0.8, SCHOOL: 0.1, CAR: 0 },
+                },
+            })
+        );
+        const out = await readProposals(words, revealed, ['Hogwarts', 'broom'], CFG);
+        expect(out).toEqual(
+            new Map([
+                [
+                    'HOGWARTS',
+                    new Map([
+                        ['WIZARD', 0.95],
+                        ['SCHOOL', 1],
+                        ['CAR', 0],
+                        ['ALIEN', 0],
+                    ]),
+                ],
+            ])
+        );
+        const params = mockCreate.mock.calls[0][0] as { messages: Array<{ content: string }>; system: string };
+        const prompt = params.messages[0]!.content;
+        expect(prompt).toContain('HOGWARTS');
+        expect(prompt).not.toContain('TREE'); // revealed cards are not asked about
+        expect(prompt).not.toMatch(/assassin|red|blue|neutral/i); // masked: no key information
+        expect(params.system).toMatch(/do NOT know which cards/);
+    });
+
+    it('returns null on failure, malformed output, or nothing to ask', async () => {
+        mockCreate.mockRejectedValue(new Error('timeout'));
+        expect(await readProposals(words, revealed, ['HOGWARTS'], CFG)).toBeNull();
+        mockCreate.mockResolvedValue({ content: [{ type: 'text', text: 'no json' }] });
+        expect(await readProposals(words, revealed, ['HOGWARTS'], CFG)).toBeNull();
+        mockCreate.mockClear();
+        expect(await readProposals(words, revealed, [], CFG)).toBeNull();
+        expect(mockCreate).not.toHaveBeenCalled();
+    });
+});
+
+describe('withLLMProposalReads overlay', () => {
+    const base: SemanticBackend = {
+        id: 'base',
+        relatedness: (a, b) => (`${a}|${b}` === 'HOGWARTS|ALIEN' ? 0.4 : 0),
+        hasSignal: () => false,
+        commonness: () => 0,
+    };
+    const reads = new Map([
+        [
+            'HOGWARTS',
+            new Map([
+                ['WIZARD', 0.9],
+                ['ALIEN', 0.1],
+            ]),
+        ],
+    ]);
+    const overlay = withLLMProposalReads(base, reads);
+
+    it('takes the hotter reader for read pairs, in either order, and leaves other pairs alone', () => {
+        expect(overlay.relatedness('Hogwarts', 'WIZARD')).toBe(0.9);
+        expect(overlay.relatedness('WIZARD', 'HOGWARTS')).toBe(0.9);
+        // The backend's danger read survives a colder LLM read: halos never thin.
+        expect(overlay.relatedness('HOGWARTS', 'ALIEN')).toBe(0.4);
+        expect(overlay.relatedness('BROOM', 'WIZARD')).toBe(0);
+    });
+
+    it('gives read pairs semantic provenance and read clues a commonness floor', () => {
+        expect(overlay.hasSignal!('HOGWARTS', 'WIZARD')).toBe(true);
+        expect(overlay.hasSignal!('BROOM', 'WIZARD')).toBe(false);
+        expect(overlay.commonness!('HOGWARTS')).toBeGreaterThan(0.5);
+        expect(overlay.commonness!('BROOM')).toBe(0);
+    });
+});
+
+describe('embedding spymaster with LLM proposal reads (pop culture links)', () => {
+    // The backend knows nothing about HOGWARTS: without a read the proposal
+    // cannot clear the margins, so the weak native single wins.
+    const backend: SemanticBackend = {
+        id: 'blind',
+        relatedness(a: string, b: string): number {
+            return `${a}|${b}` === 'WOODS|TREE' || `${a}|${b}` === 'TREE|WOODS' ? 0.5 : 0;
+        },
+        vocabulary: () => ['WOODS'],
+    };
+    const view = (): BotSpymasterView => ({
+        role: 'spymaster',
+        team: 'red',
+        gameMode: 'classic',
+        words: ['WIZARD', 'SCHOOL', 'CAR', 'ALIEN', 'TREE'],
+        revealed: [false, false, false, false, false],
+        types: ['red', 'red', 'blue', 'assassin', 'red'],
+        currentTurn: 'red',
+    });
+    const proposals = [{ word: 'HOGWARTS', number: 2, targets: ['WIZARD', 'SCHOOL'] }];
+    const read = (alien: number) =>
+        new Map([
+            [
+                'HOGWARTS',
+                new Map([
+                    ['WIZARD', 0.95],
+                    ['SCHOOL', 0.9],
+                    ['CAR', 0.05],
+                    ['ALIEN', alien],
+                    ['TREE', 0.05],
+                ]),
+            ],
+        ]);
+
+    it('without a read, the backend-blind proposal loses to the native clue', () => {
+        const s = skill();
+        const action = makeEmbeddingSpymaster(s, backend).chooseClue(view(), ctx(s, { clueProposals: proposals }));
+        expect(action).toEqual({ kind: 'clue', word: 'WOODS', number: 1 });
+    });
+
+    it('with a clean read, the pop culture proposal wins for both cards', () => {
+        const s = skill();
+        const llm = { clueProposals: proposals, proposalReads: read(0.05) };
+        const action = makeEmbeddingSpymaster(s, backend).chooseClue(view(), ctx(s, llm));
+        expect(action).toEqual({ kind: 'clue', word: 'HOGWARTS', number: 2 });
+    });
+
+    it('a read that finds the assassin hot keeps the proposal out', () => {
+        const s = skill();
+        const llm = { clueProposals: proposals, proposalReads: read(0.9) };
+        const action = makeEmbeddingSpymaster(s, backend).chooseClue(view(), ctx(s, llm));
+        expect((action as { word?: string }).word).not.toBe('HOGWARTS');
     });
 });

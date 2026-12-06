@@ -27,7 +27,7 @@ import type {
 } from './types';
 import { resolveStyle } from './types';
 import type { EdgeKind, SemanticBackend } from '../semantics/backend';
-import { clueRetrieval, guessRetrieval, defaultSemanticBackend } from '../semantics/backend';
+import { clueRetrieval, guessRetrieval, defaultSemanticBackend, withLLMProposalReads } from '../semantics/backend';
 import { isClueLegalForBoard, normalizeClueWord, CLUE_NUMBER_MAX, ROUND_WIN_BONUS } from '../../shared/gameRules';
 import { makeBoardSafetyCheck, isClueBoardSafe, cognateRootGrams } from './clueSafety';
 
@@ -875,11 +875,18 @@ export function burnedClueKeys(memory: BotSeatMemory | undefined): Set<string> {
 
 export function makeEmbeddingSpymaster(
     skill: SkillParams,
-    backend: SemanticBackend = defaultSemanticBackend
+    baseBackend: SemanticBackend = defaultSemanticBackend
 ): SpymasterStrategy {
     return {
         strategyId: 'embeddingSpymaster',
         chooseClue(view: BotSpymasterView, ctx: BotContext): BotAction {
+            // LLM proposal reads (when attached) overlay the backend for the
+            // proposal words only: a link only the LLM sees can lift a
+            // proposal's own-card pull, while danger halos take the HOTTER of
+            // the two readers — see withLLMProposalReads. Absent reads, this is
+            // the base backend and the strategy is byte-for-byte unchanged.
+            const reads = ctx.llm?.proposalReads;
+            const backend = reads ? withLLMProposalReads(baseBackend, reads) : baseBackend;
             // G1 endgame trap targeting: buildTargeting admits closing traps into
             // the own set BEFORE candidate generation, so when revealing traps wins
             // the round the candidate pool actually contains trap-bridging clues

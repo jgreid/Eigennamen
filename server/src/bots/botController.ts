@@ -34,8 +34,8 @@ import { suggestGuesses } from './strategies/advisor';
 import { resolveSkill } from './presets';
 import { makeRng } from './rng';
 import { buildClickerView, buildSpymasterView, playOneAction, prewarmSpymasterClues } from './playOneAction';
-import { isLLMAdviceEnabled, llmAdviceConfig, proposeClues, rankGuesses } from './llm/llmAdvice';
-import { dryRunChosenClue, describeDryRunVeto } from './llm/clueDryRun';
+import { isLLMAdviceEnabled, llmAdviceConfig, proposeClues, rankGuesses, readProposals } from './llm/llmAdvice';
+import { dryRunAdviceConfig, dryRunChosenClue, describeDryRunVeto } from './llm/clueDryRun';
 import { applyClue, applyReveal, applyEndTurn } from '../socket/handlers/gameActions';
 import type { GameActor } from '../socket/handlers/gameActions';
 import { isKnownBotless, isBotfulnessKnown, recordBotful, clearBotRoomCache } from './botRoomCache';
@@ -592,7 +592,22 @@ export async function tickRoom(roomCode: string): Promise<void> {
                         llmAdviceConfig('spymaster'),
                         mustCover ? { mustCover } : undefined
                     );
-                    if (proposals) llm = { clueProposals: proposals };
+                    if (proposals) {
+                        // A blind guesser's read of every proposal (masked
+                        // board, no key), so the strategy can judge a link its
+                        // backend can't see — a pop culture reference — on what
+                        // a guesser would actually read. Failure leaves the
+                        // proposals scored on the backend alone, as before.
+                        const proposalReads = await readProposals(
+                            game.words,
+                            game.revealed,
+                            proposals.map((p) => p.word),
+                            dryRunAdviceConfig()
+                        );
+                        llm = proposalReads
+                            ? { clueProposals: proposals, proposalReads }
+                            : { clueProposals: proposals };
+                    }
                 } else {
                     const scores = await rankGuesses(buildClickerView(game, seat, team), llmAdviceConfig('clicker'));
                     if (scores) llm = { guessScores: scores };
