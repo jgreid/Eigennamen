@@ -240,7 +240,7 @@ that has a regression test; the ids point into the frozen ledgers.
 | `RECONNECT_TOKEN_TTL_SECONDS`, `MAX_CONNECTIONS_PER_IP`, `GLOBAL_IP_RATE_LIMIT_*`, `SOCKET_IP_RATE_LIMIT_MULTIPLIER`, `RATE_LIMIT_*` | Abuse limits. The E2E harness raises the per-IP ones because every browser shares one IP. |
 | `BOT_EMBEDDINGS_PATH` | Vectors file; auto-detected, `off` forces the association table. |
 | `BOT_SEMANTIC_MAPS_DIR` | Prepared maps for custom word lists (`docs/BOT_SEMANTIC_MAPS.md`). |
-| `BOT_LLM_MODEL`, `BOT_LLM_MODEL_SPYMASTER`, `BOT_LLM_MODEL_CLICKER`, `BOT_LLM_TIMEOUT_MS`, `ANTHROPIC_API_KEY` | Opt-in LLM advice; any model var enables it (`docs/BOT_LLM.md`). |
+| `BOT_LLM_MODEL`, `BOT_LLM_MODEL_SPYMASTER`, `BOT_LLM_MODEL_CLICKER`, `BOT_LLM_TIMEOUT_MS`, `BOT_LLM_EFFORT`, `ANTHROPIC_API_KEY` | Opt-in LLM advice; any model var enables it (`docs/BOT_LLM.md`). `fly.toml` names `claude-haiku-5-5`, so production goes live once the `ANTHROPIC_API_KEY` secret is set. |
 
 `BOT_EMBEDDINGS_WIDE` / `BOT_EMBEDDINGS_MODEL` are Docker build args (see `fly.toml`),
 not runtime vars.

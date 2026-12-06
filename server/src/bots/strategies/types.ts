@@ -112,6 +112,13 @@ export interface LLMClueProposal {
 export interface BotLLMAdvice {
     /** Spymaster decisions: extra clue candidates for the standard pipeline. */
     readonly clueProposals?: readonly LLMClueProposal[];
+    /** Spymaster decisions: a blind guesser's read of each proposal against
+     *  the unrevealed board (normalized clue → normalized word → [0, 1]). The
+     *  strategy overlays it on the backend for the proposal words only, so a
+     *  link the backend can't see (a pop culture reference) can still win,
+     *  while every margin and the assassin berth are judged on both readers'
+     *  view — the overlay only ever ADDS relatedness, never hides danger. */
+    readonly proposalReads?: ReadonlyMap<string, ReadonlyMap<string, number>>;
     /** Clicker/advisor decisions: the LLM's read of how strongly the current
      *  clue points at each unrevealed word, keyed by NORMALIZED word, in [0, 1]. */
     readonly guessScores?: ReadonlyMap<string, number>;

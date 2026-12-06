@@ -11,16 +11,22 @@ guarantee stays enforced by code, not by the model.
 ```bash
 # .env / deployment environment
 ANTHROPIC_API_KEY=sk-ant-...        # standard Anthropic SDK credential chain
-BOT_LLM_MODEL=claude-sonnet-5       # naming a model turns the layer on
+BOT_LLM_MODEL=claude-haiku-5-5      # naming a model turns the layer on
 # BOT_LLM_TIMEOUT_MS=8000           # per-call budget (default 8000, min 1000)
+# BOT_LLM_EFFORT=low                # thinking effort: low (default) | medium | high | off
 
 # Per-seat overrides (fall back to BOT_LLM_MODEL; the value 'off' disables a
 # seat). Clue proposals are quality-sensitive; guess scoring runs on every bot
 # guess and is latency-sensitive — the classic split is sonnet clues + haiku
 # guesses:
-# BOT_LLM_MODEL_SPYMASTER=claude-sonnet-5
-# BOT_LLM_MODEL_CLICKER=claude-haiku-4-5
+# BOT_LLM_MODEL_SPYMASTER=claude-sonnet-5-5
+# BOT_LLM_MODEL_CLICKER=claude-haiku-5-5
 ```
+
+Current models think before answering by default, so every call sends
+`output_config.effort` (`low` unless `BOT_LLM_EFFORT` says otherwise; never
+sent to the 4.5 generation and older, which reject it) and allows 4,000 output
+tokens so a long think can't crowd out the JSON reply.
 
 Unset `BOT_LLM_MODEL` (or remove the key) to turn it off. Nothing else changes:
 strategies receive no advice and behave exactly as before, so tests and the
@@ -28,7 +34,7 @@ self-play harness stay deterministic.
 
 ### Production (Fly.io)
 
-`fly.toml` ships `BOT_LLM_MODEL = "claude-sonnet-5"` in `[env]`, so the layer is
+`fly.toml` ships `BOT_LLM_MODEL = "claude-haiku-5-5"` in `[env]`, so the layer is
 one secret away from live:
 
 ```bash
@@ -44,26 +50,26 @@ unavailable`), and bots play the embeddings tier as before. To disable, run
 ### Choosing a model
 
 Any current Claude model ID works (use the exact alias — no date suffixes).
-Rules of thumb, priced per million tokens (mid-2026):
+Rules of thumb, priced per million tokens (Dec 2026):
 
-| Model            | ID                | $ in / out | Fit                                                                  |
-| ---------------- | ----------------- | ---------- | -------------------------------------------------------------------- |
-| Claude Sonnet 5  | `claude-sonnet-5` | $3 / $15   | Shipped default — strong proposals at ~1–2 s latency                  |
-| Claude Haiku 4.5 | `claude-haiku-4-5`| $1 / $5    | Cheapest and fastest; weaker proposals, still fully verified          |
-| Claude Opus 4.8  | `claude-opus-4-8` | $5 / $25   | Highest ceiling; brushes the 8 s timeout more often on big boards     |
+| Model             | ID                  | $ in / out    | Fit                                                               |
+| ----------------- | ------------------- | ------------- | ----------------------------------------------------------------- |
+| Claude Haiku 5.5  | `claude-haiku-5-5`  | $0.10 / $0.50 | Shipped default — fast, cheap, broad pop culture knowledge        |
+| Claude Sonnet 5.5 | `claude-sonnet-5-5` | $2 / $10      | Stronger clue composition at ~20× the cost                        |
+| Claude Opus 5.5   | `claude-opus-5-5`   | $4 / $20      | Highest ceiling; brushes the 8 s timeout more often on big boards |
 
-A decision sends ~400–600 input tokens and returns ~100–300; a busy game makes
-20–40 calls. That is roughly **$0.10–0.20 per game on Sonnet 5** (~3× less on
-Haiku, ~2× more on Opus) — game pace, not model choice, dominates the bill.
+A call sends ~400–600 input tokens and returns a few hundred (thinking
+included at low effort). A bot guess makes one call; a bot clue makes three
+(proposals, the proposal read, the dry-run), four on a veto re-pick. A busy
+game makes 30–50 calls: roughly **$0.01–0.03 per game on Haiku 5.5**, about
+20× that on Sonnet 5.5.
 
-The two call types have different sweet spots: guess scoring (every bot guess,
-latency player-visible) is an easy task Haiku handles well in ~1–2 s, while
-clue proposals (once per bot turn) reward Sonnet's composition. Mix them with
-the per-seat overrides:
+If clue quality matters more than cost, give the spymaster seat Sonnet and
+keep guesses on Haiku:
 
 ```bash
-BOT_LLM_MODEL_SPYMASTER=claude-sonnet-5
-BOT_LLM_MODEL_CLICKER=claude-haiku-4-5
+BOT_LLM_MODEL_SPYMASTER=claude-sonnet-5-5
+BOT_LLM_MODEL_CLICKER=claude-haiku-5-5
 ```
 
 ## How it works
@@ -77,9 +83,19 @@ data (`BotContext.llm` — see `bots/llm/llmAdvice.ts`):
   choke point as generated candidates and face the SAME legality check,
   board-safety filter, assassin berth, and guesser-safety margins — a proposal
   the gates can't certify is simply never emitted. (Corollary: the layer works
-  best with embeddings enabled, since the verifier scores proposals with the
-  semantic backend; a brilliant clue the backend can't see the connection for
-  scores poorly and loses.)
+  best with embeddings enabled, since the verifier scores generated
+  candidates with the semantic backend.)
+- **Proposal read** (`readProposals`, `withLLMProposalReads`): right after the
+  proposals arrive, ONE more call asks a blind guesser (board words only, no
+  key) how strongly each proposal points at every unrevealed card. The
+  spymaster overlays that read on the backend for the proposal words only,
+  taking the HOTTER of the two readers for every (proposal, card) pair. A link
+  the backend can't see, typically pop culture (HOGWARTS → WIZARD + SCHOOL),
+  can now clear the own-card margins, while every danger card is at least as
+  hot as either reader says, so the halos and the assassin berth only get
+  stricter. A read row that skips any card is dropped (an omission could hide
+  the assassin), and a failed read leaves proposals on backend scoring alone.
+  Generated candidates are never overlaid.
 - **Clicker / advisor**: the LLM scores how strongly the current clue points at
   each unrevealed card (0–1). That read replaces backend retrieval as the
   primary ranking; the discipline layer (confidence floors, plausible-set
@@ -122,9 +138,9 @@ one.
 
 ## Cost and latency
 
-One API call per bot decision (a clue or a guess ranking), plus one dry-run
-call per bot clue (two on a veto re-pick), with bounded output (`max_tokens` ≈
-1.5k). Game pace naturally limits volume: a busy room makes a few calls per
+One API call per bot guess ranking; three per bot clue (proposals, the
+proposal read, the dry-run; four on a veto re-pick), with bounded output
+(`max_tokens` 4k, low effort). Game pace naturally limits volume: a busy room makes a few calls per
 minute. Bots already pause "to think", so a couple of seconds of latency reads
 naturally; the timeout caps the worst case.
 
@@ -136,9 +152,12 @@ bounded by construction: a spymaster proposal only ever ADDS a candidate that
 must pass the deterministic gates, and guess scores only reorder a fixed set of
 board indices — the LLM cannot name a card to reveal, exceed the board, or
 bypass the assassin machinery. Advice for clickers/advisors derives from the
-MASKED view only (no key information leaves the server for those calls; the
-spymaster call necessarily includes the key, as the spymaster legitimately
-sees it).
+MASKED view only, as does the proposal read (no key information leaves the
+server for those calls; the proposal and dry-run calls necessarily include
+the key, as the spymaster legitimately sees it). A proposal read can only
+raise relatedness, so a malicious read can at worst make a proposal look MORE
+dangerous; it can lift a proposal's own-card pull, which the dry-run then
+re-checks with the key.
 
 ## Measuring it
 

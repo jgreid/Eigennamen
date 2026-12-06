@@ -185,5 +185,51 @@ export function guessRetrieval(backend: SemanticBackend, clue: string, word: str
     return score;
 }
 
+/**
+ * Overlay a blind guesser's LLM read of specific clue words onto a backend
+ * (BotLLMAdvice.proposalReads). For a (clue, board word) pair the read
+ * covers, relatedness is max(backend, read): the union of what either reader
+ * sees. That lets an LLM proposal the backend can't see the link for (a pop
+ * culture reference such as HOGWARTS → WIZARD) clear the own-card margins,
+ * while a danger card stays exactly as hot as the hotter reader says, so the
+ * overlay can only tighten the halos and the assassin berth, never thin them.
+ * Overlay pairs carry semantic provenance (hasSignal) and a read clue counts
+ * as common (the proposer is told to use words a casual player knows, and
+ * the read itself is the "will the guesser get it" test). Every other pair
+ * and method falls through to the base backend unchanged.
+ */
+export function withLLMProposalReads(
+    base: SemanticBackend,
+    reads: ReadonlyMap<string, ReadonlyMap<string, number>>
+): SemanticBackend {
+    if (reads.size === 0) return base;
+    const readOf = (a: string, b: string): number | undefined => {
+        const ka = normalizeClueWord(a);
+        const kb = normalizeClueWord(b);
+        return reads.get(ka)?.get(kb) ?? reads.get(kb)?.get(ka);
+    };
+    const overlay: SemanticBackend = Object.create(base) as SemanticBackend;
+    return Object.assign(overlay, {
+        id: `${base.id}+llm-reads`,
+        relatedness(a: string, b: string): number {
+            const r = base.relatedness(a, b);
+            const read = readOf(a, b);
+            return read === undefined ? r : Math.max(r, read);
+        },
+        hasSignal(a: string, b: string): boolean {
+            const read = readOf(a, b);
+            if (read !== undefined && read > 0) return true;
+            return base.hasSignal ? base.hasSignal(a, b) : true;
+        },
+        commonness(word: string): number {
+            const own = base.commonness?.(word) ?? 1;
+            return reads.has(normalizeClueWord(word)) ? Math.max(own, LLM_READ_COMMONNESS) : own;
+        },
+    });
+}
+
+/** Commonness floor for a clue word the LLM read covers (see above). */
+export const LLM_READ_COMMONNESS = 0.8;
+
 /** The backend used when no semantic asset is configured. */
 export const defaultSemanticBackend: SemanticBackend = lexicalBackend;

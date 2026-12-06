@@ -83,11 +83,11 @@ kill_timeout = 15
   # but it only ACTIVATES once the ANTHROPIC_API_KEY secret exists
   # (fly secrets set ANTHROPIC_API_KEY=sk-ant-...). Without the key the SDK
   # client fails to initialise, warns once, and bots play the embeddings tier —
-  # so this line is safe to deploy before the secret is set. One bounded call
-  # per bot decision (max_tokens 1500, 8s timeout), roughly $0.10–0.20 per busy
-  # game at claude-sonnet-5 pricing. To turn off: remove this line, or
-  # fly secrets unset ANTHROPIC_API_KEY (dormant again).
-  BOT_LLM_MODEL = "claude-sonnet-5"
+  # so this line is safe to deploy before the secret is set. Bounded calls
+  # (one per bot guess, three per bot clue; 8s timeout, low effort), roughly
+  # $0.01–0.03 per busy game at claude-haiku-5-5 pricing. To turn off: remove
+  # this line, or fly secrets unset ANTHROPIC_API_KEY (dormant again).
+  BOT_LLM_MODEL = "claude-haiku-5-5"
 
   # CORS origin - set to your Fly app domain
   # Override with: fly secrets set CORS_ORIGIN=https://yourdomain.com
