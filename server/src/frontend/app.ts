@@ -75,6 +75,7 @@ import {
     initSetupScreen,
     handleSetupAction,
     hasSessionStarted,
+    isRoomJoinURL,
 } from './setupScreen.js';
 import { logger } from './logger.js';
 import { initClueUI } from './clueUI.js';
@@ -459,6 +460,13 @@ async function init(): Promise<void> {
                 // no `game` seed → newGame(), spinning up a throwaway random board
                 // underneath the replay modal. Keep the setup screen as a clean
                 // backdrop; checkURLForReplayLoad() (below) opens the replay on top. (A9)
+                showSetupScreen();
+            } else if (isRoomJoinURL()) {
+                // A shared invite link (?room=X). Starting a standalone game here
+                // would rewrite the URL (url-state replaceState) before
+                // checkURLForRoomJoin() reads it, dropping the visitor into a
+                // throwaway local game instead of the Join dialog. Keep the setup
+                // screen as the backdrop; the Join dialog opens on top.
                 showSetupScreen();
             } else {
                 // A game is encoded in the URL (standalone mode): dismiss the

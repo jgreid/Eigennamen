@@ -4,6 +4,7 @@
 export {
     updateMpIndicator,
     copyRoomId,
+    buildInviteLink,
     updatePlayerList,
     initPlayerListUI,
     closeKickConfirm,

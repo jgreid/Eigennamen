@@ -394,7 +394,7 @@
     "linkCopied": "Link copied!",
     "failedToCopy": "Failed to copy - please copy manually",
     "failedToCopyShort": "Failed to copy",
-    "roomIdCopied": "Room ID copied!",
+    "inviteLinkCopied": "Invite link copied! Send it to your friends.",
     "replayLinkCopied": "Replay link copied to clipboard!",
     "couldNotCopyLink": "Could not copy link",
     "replaySpeed": "Playback speed: {{speed}}",
@@ -457,6 +457,7 @@
     "toggleHint": "Press ? to toggle this overlay"
   },
   "aria": {
+    "copyInviteLink": "Copy invite link",
     "gameSetup": "Game setup",
     "logoHelp": "Eigennamen - Click for Help & Rules",
     "redTeamScore": "Red team score",

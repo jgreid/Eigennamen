@@ -223,20 +223,16 @@ test.describe('Multiplayer Connection Management', () => {
 
             await expect(host.locator('body')).toContainText('ReconnGuest', { timeout: 5000 });
 
-            // Guest refreshes
+            // Guest refreshes. The URL still carries ?room=, so (as for any invite
+            // link, R86) the Join dialog opens pre-filled with the room and the
+            // stored nickname; submitting it rejoins.
             await guest.reload();
 
-            await guest.waitForSelector(sel.multiplayerBtn, { timeout: 10000 });
-
-            // Wait for auto-reconnection (indicated by active multiplayer indicator)
-            const autoReconnected = await guest
-                .locator(sel.mpIndicatorActive)
-                .isVisible({ timeout: 10000 })
-                .catch(() => false);
-
-            if (!autoReconnected) {
-                await joinRoom(guest, roomId, 'ReconnGuest');
-            }
+            await expect(guest.locator(sel.multiplayerModal)).toHaveClass(/active/, { timeout: 10000 });
+            await expect(guest.locator(sel.joinRoomId)).toHaveValue(new RegExp(`^${roomId}$`, 'i'));
+            await expect(guest.locator(sel.joinNickname)).toHaveValue('ReconnGuest');
+            await guest.locator(sel.mpActionBtn).click();
+            await guest.waitForSelector(sel.mpIndicatorActive, { timeout: 15000 });
 
             await expect(host.locator('body')).toContainText('ReconnGuest', { timeout: 10000 });
         } finally {

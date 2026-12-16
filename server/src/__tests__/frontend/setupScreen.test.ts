@@ -61,6 +61,7 @@ jest.mock('../../frontend/clientAccessor', () => ({
 
 import {
     shouldShowSetupScreen,
+    isRoomJoinURL,
     showSetupScreen,
     hideSetupScreen,
     initSetupScreen,
@@ -147,6 +148,33 @@ describe('shouldShowSetupScreen', () => {
     it('returns false when standalone params in URL', () => {
         setURL('?r=abc&t=red&w=hello');
         expect(shouldShowSetupScreen()).toBe(false);
+    });
+});
+
+describe('isRoomJoinURL', () => {
+    // A shared ?room= link must reach the Join dialog, not a throwaway local game
+    // whose URL rewrite would erase the room code before the dialog reads it.
+    it('returns true for a plain invite link', () => {
+        setURL('?room=my-room');
+        (getRoomCodeFromURL as jest.Mock).mockReturnValue('my-room');
+        expect(isRoomJoinURL()).toBe(true);
+    });
+
+    it('returns false with no room code', () => {
+        (getRoomCodeFromURL as jest.Mock).mockReturnValue(null);
+        expect(isRoomJoinURL()).toBe(false);
+    });
+
+    it('returns false for a replay link that also carries room', () => {
+        setURL('?replay=xyz&room=my-room');
+        (getRoomCodeFromURL as jest.Mock).mockReturnValue('my-room');
+        expect(isRoomJoinURL()).toBe(false);
+    });
+
+    it('returns false when a standalone game is encoded alongside room', () => {
+        setURL('?game=abc&room=my-room');
+        (getRoomCodeFromURL as jest.Mock).mockReturnValue('my-room');
+        expect(isRoomJoinURL()).toBe(false);
     });
 });
 

@@ -412,21 +412,28 @@
 
 .role-buttons-row {
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
 }
 
 .btn-spymaster,
-.btn-clicker {
-    flex: 1;
-    padding: 8px 10px;
-    font-size: 0.82rem;
+.btn-clicker,
+.btn-observer {
+    /* Three role buttons share a ~180px sidebar row, and translated labels run
+       longer ("Beobachten"). Size each to its label and wrap when they don't
+       fit, rather than clipping the last one ("Obs…"). */
+    flex: 1 1 auto;
+    padding: 8px 8px;
+    font-size: 0.8rem;
+    white-space: nowrap;
     background: rgba(255, 255, 255, 0.08);
     color: rgba(255, 255, 255, 0.7);
     border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .btn-spymaster:disabled,
-.btn-clicker:disabled {
+.btn-clicker:disabled,
+.btn-observer:disabled {
     opacity: 0.4;
 }
 

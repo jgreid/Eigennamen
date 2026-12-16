@@ -58,12 +58,23 @@ export function updateMpIndicator(room: ServerRoomData | null, players: ServerPl
     }
 }
 
+/**
+ * The shareable invite link for a room: this page with only `?room=<code>`.
+ * Opening it shows the Join dialog with the room pre-filled (checkURLForRoomJoin).
+ */
+export function buildInviteLink(roomCode: string): string {
+    const url = new URL(window.location.pathname, window.location.origin);
+    url.searchParams.set('room', roomCode);
+    return url.toString();
+}
+
+/** Copy the room's invite link (not just the bare code) so a friend can tap it to join. */
 export async function copyRoomId(): Promise<void> {
     if (state.currentRoomId) {
-        const copied = await copyToClipboard(state.currentRoomId);
+        const copied = await copyToClipboard(buildInviteLink(state.currentRoomId));
         const btn = document.getElementById('btn-copy-room-id');
         if (copied) {
-            showToast(t('toast.roomIdCopied'), 'success', 2000);
+            showToast(t('toast.inviteLinkCopied'), 'success', 2000);
             if (btn) {
                 btn.classList.add('copied');
                 setTimeout(() => btn.classList.remove('copied'), 1000);

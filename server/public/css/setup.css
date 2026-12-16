@@ -60,6 +60,11 @@
 /* ========== SETUP CARDS ========== */
 .setup-card {
     aspect-ratio: 2;
+    /* Grid items default to min-width/min-height: auto, so an action card's
+       icon + label could force it wider than its 1fr track (aspect-ratio then
+       widened it further) and overlap its neighbours on phones. */
+    min-width: 0;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -330,6 +335,11 @@
 @media (max-width: 480px) {
     .setup-screen {
         padding-top: 5dvh;
+    }
+
+    /* Narrow cells: a taller card leaves room for the icon above the label. */
+    .setup-card {
+        aspect-ratio: 1.4;
     }
 
     .setup-card-icon {

@@ -394,7 +394,7 @@
     "linkCopied": "Link kopiert!",
     "failedToCopy": "Kopieren fehlgeschlagen – bitte manuell kopieren",
     "failedToCopyShort": "Kopieren fehlgeschlagen",
-    "roomIdCopied": "Raum-ID kopiert!",
+    "inviteLinkCopied": "Einladungslink kopiert! Schick ihn deinen Freunden.",
     "replayLinkCopied": "Replay-Link in die Zwischenablage kopiert!",
     "couldNotCopyLink": "Link konnte nicht kopiert werden",
     "replaySpeed": "Wiedergabegeschwindigkeit: {{speed}}",
@@ -457,6 +457,7 @@
     "toggleHint": "Drücke ? um dieses Overlay umzuschalten"
   },
   "aria": {
+    "copyInviteLink": "Einladungslink kopieren",
     "gameSetup": "Spieleinrichtung",
     "logoHelp": "Eigennamen – für Hilfe & Regeln klicken",
     "redTeamScore": "Punktzahl des roten Teams",

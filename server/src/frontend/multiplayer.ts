@@ -5,6 +5,7 @@ import { updateRoleBanner, updateControls } from './roles.js';
 import { UI, validateNickname, validateRoomCode } from './constants.js';
 import { logger } from './logger.js';
 import { t } from './i18n.js';
+import { startSession } from './sessionStart.js';
 import {
     updateMpIndicator,
     updateRoomSettingsNavVisibility,
@@ -396,6 +397,10 @@ export function onMultiplayerJoined(
     if (newRoomCode) {
         state.currentRoomId = newRoomCode;
     }
+
+    // A join/create from the multiplayer modal (e.g. opened by an invite link)
+    // happens over the setup screen; reveal the game, same as the setup forms do.
+    startSession();
 
     state.isMultiplayerMode = true;
     safeSetItem('eigennamen-nickname', EigennamenClient.player?.nickname || '');

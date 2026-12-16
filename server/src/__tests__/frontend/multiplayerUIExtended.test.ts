@@ -56,6 +56,7 @@ jest.mock('../../frontend/clientAccessor', () => ({
 
 import {
     copyRoomId,
+    buildInviteLink,
     initNicknameEditUI,
     showReconnectionOverlay,
     hideReconnectionOverlay,
@@ -94,13 +95,27 @@ afterEach(() => {
 // ========== COPY ROOM ID ==========
 
 describe('copyRoomId', () => {
-    test('copies room ID to clipboard and shows success toast', async () => {
+    test('copies an invite link (not the bare code) and shows success toast', async () => {
         mockCopyToClipboard.mockResolvedValue(true);
 
         await copyRoomId();
 
-        expect(mockCopyToClipboard).toHaveBeenCalledWith('test-room');
-        expect(showToast).toHaveBeenCalledWith('toast.roomIdCopied', 'success', 2000);
+        expect(mockCopyToClipboard).toHaveBeenCalledWith(`${window.location.origin}/?room=test-room`);
+        expect(showToast).toHaveBeenCalledWith('toast.inviteLinkCopied', 'success', 2000);
+    });
+
+    test('the invite link drops any standalone game params from the current URL', () => {
+        window.history.replaceState({}, '', '/?game=abc&r=0101&room=old-room');
+        try {
+            expect(buildInviteLink('new-room')).toBe(`${window.location.origin}/?room=new-room`);
+        } finally {
+            window.history.replaceState({}, '', '/');
+        }
+    });
+
+    test('the invite link URL-encodes a non-ASCII room code', () => {
+        const link = new URL(buildInviteLink('spiel-über'));
+        expect(link.searchParams.get('room')).toBe('spiel-über');
     });
 
     test('adds and removes "copied" class on button', async () => {

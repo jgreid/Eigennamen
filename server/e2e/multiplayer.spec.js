@@ -207,3 +207,35 @@ test.describe('Two-Player Game Flow', () => {
         }
     });
 });
+
+test.describe('Invite links', () => {
+    // Regression: a shared /?room=<code> link used to start a throwaway local
+    // game, whose URL rewrite erased the room code before the Join dialog could
+    // read it, so the friend never saw the Join dialog.
+    test('opening a ?room= link shows the Join dialog pre-filled and joins the room', async ({ browser }) => {
+        const hostContext = await browser.newContext();
+        const guestContext = await browser.newContext();
+        try {
+            const host = await hostContext.newPage();
+            const roomId = await createRoom(host, 'LinkHost');
+
+            const guest = await guestContext.newPage();
+            await guest.goto(`/?room=${encodeURIComponent(roomId)}`);
+
+            const modal = guest.locator(sel.multiplayerModal);
+            await expect(modal).toHaveClass(/active/, { timeout: 10000 });
+            await expect(guest.locator(sel.joinRoomId)).toHaveValue(roomId);
+            // No local game was started underneath: the URL still carries the room only.
+            expect(new URL(guest.url()).searchParams.get('room')).toBe(roomId);
+            expect(new URL(guest.url()).searchParams.has('game')).toBe(false);
+
+            await guest.locator(sel.joinNickname).fill('LinkGuest');
+            await guest.locator(sel.mpActionBtn).click();
+            await guest.waitForSelector(sel.mpIndicatorActive, { timeout: 15000 });
+            await expect(host.locator('body')).toContainText('LinkGuest', { timeout: 10000 });
+        } finally {
+            await hostContext.close();
+            await guestContext.close();
+        }
+    });
+});
