@@ -77,6 +77,11 @@ ledger ids, so never renumber. Severity: H / M / L.
 | C9 | L | Bot persona names untranslatable in the add-bot picker | open |
 | R28 | L | PWA manifest/theme mismatch, no maskable icon, locale word lists not precached | open |
 | R29 | L | Event-bus "max 50" is a warning, hardcoded 9/8 card counts | open |
+| R86 | H | A shared `/?room=<code>` link started a throwaway local game whose URL rewrite (`url-state.ts`) erased the room code before `checkURLForRoomJoin()` read it, so invitees never saw the Join dialog; the copy button copied only the bare code | done: invite links keep the setup screen as backdrop and open the Join dialog (`isRoomJoinURL`), every join reveals the game via `sessionStart.ts`, the copy button copies a full invite link (`setupScreen.test.ts`, `multiplayer.test.ts`, `multiplayerUIExtended.test.ts`, E2E `multiplayer.spec.js` "Invite links") |
+| R87 | M | Phone home screen: Host/Join/Local cards overflowed their grid cells and overlapped neighbours; desktop sidebar clipped the Observe role button to "Obs" | done: setup cards get `min-width/min-height: 0` (taller cards under 480px); the role row sizes buttons to their labels and wraps |
+| R88 | M | On a phone the board starts below the fold (controls, room bar and chat stack above it), and creating a room starts a game immediately under three stacked toasts. Proposal: a pre-game lobby (invite link, seats, add bots, Start) and a board-first phone layout | open |
+| R89 | M | Room names are host-typed (3+ chars), with no lock or password; easy names (`game-night`) collide or let strangers in. Proposal: generated short codes by default, custom name optional, host lock toggle on top of spectator approval | open |
+| R90 | M | Bots are English-only semantically (one map, `default-en`); de/es/fr boards fall back to weak associations. The LLM layer is the cheapest route to multilingual bots | open |
 
 ## 4. Documentation drift
 

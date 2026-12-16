@@ -16,20 +16,15 @@ import { getRoomCodeFromURL } from './multiplayerSync.js';
 import { loadGameFromURL } from './game.js';
 import { isClientConnected } from './clientAccessor.js';
 import { t } from './i18n.js';
+import { startSession } from './sessionStart.js';
 import type { JoinCreateResult } from './multiplayerTypes.js';
 
-/**
- * Set once the user leaves the setup screen for a game/room. init() finishes
- * asynchronously (it awaits i18n + wordlist loading); a click that lands during
- * that window starts a session, and without this guard init()'s tail would then
- * re-show the setup screen and clobber the board. See hasSessionStarted().
- */
-let sessionStarted = false;
-
-/** Whether the user has already started/joined a game from the setup screen. */
-export function hasSessionStarted(): boolean {
-    return sessionStarted;
-}
+// The session flag (set once the user leaves the setup screen for a game/room;
+// init() awaits i18n + wordlist loading, and without it init()'s tail would
+// re-show the setup screen over a session started in that window) and the
+// setup-screen → app-layout switch live in sessionStart.ts, so the multiplayer
+// modal can use them too. Re-exported here for existing importers.
+export { hasSessionStarted, hideSetupScreen } from './sessionStart.js';
 
 /** Check whether the setup screen should be shown on load. */
 export function shouldShowSetupScreen(): boolean {
@@ -49,6 +44,19 @@ export function shouldShowSetupScreen(): boolean {
     return true;
 }
 
+/**
+ * True for a shared invite link: a room code in the URL, and no standalone game
+ * or replay that would own the URL instead (those take precedence, matching
+ * shouldShowSetupScreen's order).
+ */
+export function isRoomJoinURL(): boolean {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('game') || params.has('r') || params.has('t') || params.has('w') || params.has('replay')) {
+        return false;
+    }
+    return getRoomCodeFromURL() !== null;
+}
+
 /** Show the setup screen and hide the app layout. */
 export function showSetupScreen(): void {
     const setupScreen = document.getElementById('setup-screen');
@@ -62,14 +70,6 @@ export function showSetupScreen(): void {
     const hostNick = document.getElementById('setup-host-nickname') as HTMLInputElement | null;
     if (joinNick) joinNick.value = storedNickname;
     if (hostNick) hostNick.value = storedNickname;
-}
-
-/** Hide the setup screen and show the app layout. */
-export function hideSetupScreen(): void {
-    const setupScreen = document.getElementById('setup-screen');
-    const appLayout = document.getElementById('app-layout');
-    if (setupScreen) setupScreen.hidden = true;
-    if (appLayout) appLayout.hidden = false;
 }
 
 /** Show the board grid and hide all forms. */
@@ -189,8 +189,7 @@ async function handleJoinSubmit(): Promise<void> {
         const result: JoinCreateResult = await EigennamenClient.joinRoom(normalizedRoomId, nickname);
 
         safeSetItem('eigennamen-nickname', nickname);
-        sessionStarted = true;
-        hideSetupScreen();
+        startSession();
         // onMultiplayerJoined owns the currentRoomId assignment now (H4).
         onMultiplayerJoined(result, false, normalizedRoomId);
     } catch (error: unknown) {
@@ -289,8 +288,7 @@ async function handleHostSubmit(): Promise<void> {
             });
         }
 
-        sessionStarted = true;
-        hideSetupScreen();
+        startSession();
         onMultiplayerJoined(result, true, normalizedRoomId);
     } catch (error: unknown) {
         const err = error as { code?: string; message?: string };
@@ -313,8 +311,7 @@ async function handleHostSubmit(): Promise<void> {
 
 /** Handle going to solo/offline mode. */
 function handleOffline(): void {
-    sessionStarted = true;
-    hideSetupScreen();
+    startSession();
     loadGameFromURL();
 }
 

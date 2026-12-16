@@ -317,6 +317,26 @@ describe('multiplayer module', () => {
             expect(state.isMultiplayerMode).toBe(true);
         });
 
+        test('reveals the game over the setup screen (join from an invite-link modal)', () => {
+            setupMultiplayerDOM();
+            const setup = document.createElement('div');
+            setup.id = 'setup-screen';
+            const layout = document.createElement('div');
+            layout.id = 'app-layout';
+            layout.hidden = true;
+            document.body.append(setup, layout);
+            const { resetSessionStartedForTests, hasSessionStarted } = require('../../frontend/sessionStart');
+            resetSessionStartedForTests();
+
+            onMultiplayerJoined({ room: { code: 'LINKROOM' }, players: [] });
+
+            expect(setup.hidden).toBe(true);
+            expect(layout.hidden).toBe(false);
+            expect(hasSessionStarted()).toBe(true);
+            setup.remove();
+            layout.remove();
+        });
+
         test('updates URL with room code', () => {
             setupMultiplayerDOM();
             const { updateURLWithRoomCode } = require('../../frontend/multiplayerSync');
