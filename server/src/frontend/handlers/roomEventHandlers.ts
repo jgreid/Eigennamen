@@ -1,3 +1,4 @@
+import { isRoomSetupQuiet } from '../roomReady.js';
 import { state } from '../state.js';
 import { showToast } from '../ui.js';
 import { t } from '../i18n.js';
@@ -339,7 +340,7 @@ export function registerRoomHandlers(): void {
             // Update multiplayer indicator
             updateMpIndicator({ code: EigennamenClient.getRoomCode() || '' }, state.multiplayerPlayers);
 
-            showToast(t('multiplayer.settingsUpdated'), 'info');
+            if (!isRoomSetupQuiet()) showToast(t('multiplayer.settingsUpdated'), 'info');
         }
     });
 

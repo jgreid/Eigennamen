@@ -83,6 +83,12 @@ jest.mock('../../frontend/constants', () => ({
     }),
 }));
 
+jest.mock('../../frontend/roomReady', () => ({
+    openRoomReady: jest.fn(),
+    quietRoomSetupToasts: jest.fn(),
+    isRoomSetupQuiet: jest.fn(() => false),
+}));
+
 jest.mock('../../frontend/multiplayerUI', () => ({
     updateMpIndicator: jest.fn(),
     updateRoomSettingsNavVisibility: jest.fn(),
@@ -691,14 +697,17 @@ describe('multiplayer module', () => {
             expect(syncGameStateFromServer).toHaveBeenCalledWith(game);
         });
 
-        test('shows host toast when isHost', () => {
+        test('a freshly created room opens the room-ready panel instead of the share toast (R88)', () => {
             setupMultiplayerDOM();
             state.currentRoomId = 'MYROOM';
+            const roomReady = require('../../frontend/roomReady');
             onMultiplayerJoined({ room: { code: 'MYROOM' }, players: [] }, true);
 
+            expect(roomReady.quietRoomSetupToasts).toHaveBeenCalled();
             jest.advanceTimersByTime(600);
 
-            expect(mockShowToast).toHaveBeenCalledWith(expect.stringContaining('Game created!'), 'success', 8000);
+            expect(roomReady.openRoomReady).toHaveBeenCalledWith('MYROOM');
+            expect(mockShowToast).not.toHaveBeenCalledWith(expect.stringContaining('Game created!'), 'success', 8000);
         });
 
         test('shows non-host connected toast', () => {

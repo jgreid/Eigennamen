@@ -165,6 +165,10 @@ describe('locale key regressions (P1-11)', () => {
             'timer.expired',
             'history.couldNotLoad',
             'history.couldNotLoadHistory',
+            'toast.inviteLinkCopied',
+            'roomReady.shareText',
+            'roomReady.botsAdded',
+            'roomReady.noFreeSeats',
         ];
 
         it.each(keys)('%s resolves in every locale', (key) => {

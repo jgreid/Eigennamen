@@ -546,5 +546,43 @@
     "hoursAgo": "vor {{count}} Stunden",
     "dayAgo": "vor {{count}} Tag",
     "daysAgo": "vor {{count}} Tagen"
+  },
+  "setup": {
+    "subtitle": "Spiele mit Freunden online oder offline",
+    "host": "Hosten",
+    "join": "Beitreten",
+    "local": "Lokal",
+    "joinTitle": "Spiel beitreten",
+    "hostTitle": "Spiel hosten",
+    "nickname": "Dein Spitzname",
+    "nicknamePlaceholder": "Gib deinen Namen ein",
+    "roomId": "Raum-ID",
+    "joinRoomPlaceholder": "z. B. k7m-q2x",
+    "joinRoomHint": "Gib die Raum-ID ein, die der Host geteilt hat",
+    "hostRoomLabel": "Raum-ID (optional)",
+    "hostRoomPlaceholder": "Leer lassen für einen zufälligen Code",
+    "hostRoomHint": "Sobald der Raum bereit ist, bekommst du einen Einladungslink zum Teilen",
+    "redTeamName": "Name Team Rot",
+    "blueTeamName": "Name Team Blau",
+    "gameMode": "Spielmodus",
+    "turnTimer": "Rundentimer",
+    "joinButton": "Spiel beitreten",
+    "createButton": "Spiel erstellen",
+    "back": "Zurück"
+  },
+  "roomReady": {
+    "title": "Dein Raum ist bereit",
+    "lead": "Schick diesen Link an deine Freunde. Er bringt sie direkt zum Beitreten.",
+    "linkLabel": "Einladungslink",
+    "copy": "Kopieren",
+    "share": "Teilen",
+    "codeLabel": "Raumcode:",
+    "botsLead": "Zu wenige Spieler oder willst du es nur ausprobieren? KI-Mitspieler können die freien Plätze füllen, und du wirst Ermittler.",
+    "fillBots": "Freie Plätze mit Bots füllen",
+    "howToPlay": "Spielanleitung",
+    "done": "Los geht's",
+    "shareText": "Spiel mit mir Eigennamen!",
+    "botsAdded": "{{count}} Bot(s) hinzugefügt. Viel Spaß!",
+    "noFreeSeats": "Alle Plätze sind schon besetzt."
   }
 }

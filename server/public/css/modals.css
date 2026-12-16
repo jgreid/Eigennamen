@@ -861,3 +861,99 @@
     border: 2px solid rgba(52, 152, 219, 0.5);
     color: #74b9ff;
 }
+
+/* ========== ROOM READY (R88) ========== */
+.room-ready-modal {
+    max-width: 480px;
+}
+
+.room-ready-lead,
+.room-ready-bots p {
+    color: rgba(255, 255, 255, 0.75);
+    font-size: 0.92rem;
+    line-height: 1.45;
+    margin: 6px 0 12px;
+}
+
+.room-ready-link-row {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+}
+
+.room-ready-link-row input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    font-family: ui-monospace, monospace;
+    font-size: 0.85rem;
+}
+
+.room-ready-link-row .btn-primary,
+.room-ready-link-row .btn-secondary,
+.room-ready-bots .btn-secondary {
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.room-ready-link-row .btn-primary,
+.room-ready-modal .modal-buttons .btn-primary {
+    background: var(--gradient-primary);
+    color: #fff;
+    border: none;
+}
+
+.room-ready-link-row .btn-secondary,
+.room-ready-bots .btn-secondary {
+    background: rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.room-ready-code {
+    margin: 10px 0 4px;
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 0.85rem;
+}
+
+.room-ready-code strong {
+    color: #fff;
+    font-family: ui-monospace, monospace;
+    letter-spacing: 1px;
+}
+
+.room-ready-bots {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.room-ready-bots[hidden] {
+    display: none;
+}
+
+.room-ready-bots .btn-secondary {
+    width: 100%;
+}
+
+@media (max-width: 480px) {
+    .room-ready-link-row {
+        flex-wrap: wrap;
+    }
+
+    .room-ready-link-row input {
+        flex-basis: 100%;
+    }
+
+    .room-ready-link-row .btn-primary,
+    .room-ready-link-row .btn-secondary {
+        flex: 1 1 0;
+    }
+}

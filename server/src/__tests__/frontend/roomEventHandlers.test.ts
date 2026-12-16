@@ -126,6 +126,8 @@ jest.mock('../../frontend/clientAccessor', () => ({
     }),
 }));
 
+import type * as RoomReadyNs from '../../frontend/roomReady';
+type RoomReadyModule = typeof RoomReadyNs;
 import { state } from '../../frontend/state';
 import { showToast } from '../../frontend/ui';
 import {
@@ -330,6 +332,12 @@ describe('settingsUpdated', () => {
     test('shows toast after settings update', () => {
         emit('settingsUpdated', { settings: { gameMode: 'match' } });
         expect(showToast).toHaveBeenCalledWith('multiplayer.settingsUpdated', 'info');
+    });
+
+    test('stays quiet while a just-created room opens its room-ready panel (R88)', () => {
+        jest.requireActual<RoomReadyModule>('../../frontend/roomReady').quietRoomSetupToasts();
+        emit('settingsUpdated', { settings: { gameMode: 'match' } });
+        expect(showToast).not.toHaveBeenCalledWith('multiplayer.settingsUpdated', 'info');
     });
 });
 

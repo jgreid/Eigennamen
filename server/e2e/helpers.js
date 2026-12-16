@@ -186,8 +186,21 @@ async function createRoom(page, nickname) {
 
     // Wait for connection indicator to show active
     await page.waitForSelector(sel.mpIndicatorActive, { timeout: 15000 });
+    await dismissRoomReady(page);
 
     return roomId;
+}
+
+/**
+ * Close the host's "Your room is ready" panel (R88), which opens shortly after a
+ * room is created and would otherwise sit over the board.
+ * @param {import('@playwright/test').Page} page
+ */
+async function dismissRoomReady(page) {
+    const modal = page.locator('[data-testid="room-ready-modal"]');
+    await modal.and(page.locator('.active')).waitFor({ state: 'attached', timeout: 10000 });
+    await page.locator('[data-testid="room-ready-close"]').click();
+    await modal.and(page.locator('.active')).waitFor({ state: 'detached', timeout: 5000 });
 }
 
 /**
@@ -238,6 +251,7 @@ async function hostRoomWithMode(page, nickname, mode) {
 
     await page.locator(sel.setupHostSubmitBtn).click();
     await page.locator(sel.boardCard).first().waitFor({ state: 'visible', timeout: 15000 });
+    await dismissRoomReady(page);
     return roomId;
 }
 
@@ -359,6 +373,7 @@ async function addBot(page, team, seat, style = 'smart') {
 }
 
 module.exports = {
+    dismissRoomReady,
     sel,
     goToGame,
     clickLocalUntilBoard,

@@ -546,5 +546,43 @@
     "hoursAgo": "{{count}} hours ago",
     "dayAgo": "{{count}} day ago",
     "daysAgo": "{{count}} days ago"
+  },
+  "setup": {
+    "subtitle": "Play with friends online or offline",
+    "host": "Host",
+    "join": "Join",
+    "local": "Local",
+    "joinTitle": "Join a Game",
+    "hostTitle": "Host a Game",
+    "nickname": "Your Nickname",
+    "nicknamePlaceholder": "Enter your name",
+    "roomId": "Room ID",
+    "joinRoomPlaceholder": "e.g. k7m-q2x",
+    "joinRoomHint": "Enter the Room ID shared by the host",
+    "hostRoomLabel": "Room ID (optional)",
+    "hostRoomPlaceholder": "Leave blank for a random code",
+    "hostRoomHint": "You'll get an invite link to share once the room is ready",
+    "redTeamName": "Red Team Name",
+    "blueTeamName": "Blue Team Name",
+    "gameMode": "Game Mode",
+    "turnTimer": "Turn Timer",
+    "joinButton": "Join Game",
+    "createButton": "Create Game",
+    "back": "Back"
+  },
+  "roomReady": {
+    "title": "Your room is ready",
+    "lead": "Send this link to your friends. Opening it takes them straight to the Join screen.",
+    "linkLabel": "Invite link",
+    "copy": "Copy",
+    "share": "Share",
+    "codeLabel": "Room code:",
+    "botsLead": "Short of players, or just want to try it? AI teammates can fill the empty seats, and you take a Clicker seat.",
+    "fillBots": "Fill empty seats with bots",
+    "howToPlay": "How to play",
+    "done": "Let's go",
+    "shareText": "Join my Eigennamen game!",
+    "botsAdded": "Added {{count}} bot(s). Have fun!",
+    "noFreeSeats": "Every seat is already taken."
   }
 }

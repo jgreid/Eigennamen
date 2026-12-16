@@ -79,8 +79,13 @@ h1 {
 }
 
 @keyframes pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.5; }
+    0%,
+    100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.5;
+    }
 }
 
 .stats-grid {
@@ -146,7 +151,7 @@ h1 {
     flex-wrap: wrap;
 }
 
-.broadcast-form input[type="text"] {
+.broadcast-form input[type='text'] {
     flex: 1;
     min-width: 300px;
     padding: 12px 16px;
@@ -179,7 +184,9 @@ h1 {
     font-size: 1rem;
     font-weight: 500;
     cursor: pointer;
-    transition: opacity 0.2s, transform 0.1s;
+    transition:
+        opacity 0.2s,
+        transform 0.1s;
 }
 
 .btn:hover {
@@ -210,7 +217,8 @@ table {
     border-collapse: collapse;
 }
 
-th, td {
+th,
+td {
     text-align: left;
     padding: 12px;
     border-bottom: 1px solid var(--border-color);
@@ -314,7 +322,9 @@ tr:hover {
     font-weight: 500;
     opacity: 0;
     transform: translateY(20px);
-    transition: opacity 0.3s, transform 0.3s;
+    transition:
+        opacity 0.3s,
+        transform 0.3s;
     z-index: var(--z-modal);
 }
 
@@ -414,9 +424,15 @@ tr:hover {
     color: var(--warning-color);
 }
 
-.team-red { color: #dc3545; }
-.team-blue { color: #0d6efd; }
-.team-none { color: var(--text-muted); }
+.team-red {
+    color: #dc3545;
+}
+.team-blue {
+    color: #0d6efd;
+}
+.team-none {
+    color: var(--text-muted);
+}
 
 /* Simple metrics chart */
 .metrics-chart {
@@ -486,7 +502,7 @@ tr:hover {
         flex-direction: column;
     }
 
-    .broadcast-form input[type="text"] {
+    .broadcast-form input[type='text'] {
         min-width: 100%;
     }
 
