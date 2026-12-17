@@ -12,8 +12,10 @@ code is the source of truth, and this file tells you where to look.
   admin dashboard, PWA. Deployed to Fly.io as a **single machine** (see Scaling below).
 - **Cloudflare migration (in progress)**: hosting is moving to Cloudflare Workers + Durable
   Objects (`cloudflare/`, [docs/CLOUDFLARE_MIGRATION.md](docs/CLOUDFLARE_MIGRATION.md),
-  backlog §5a R91–R97). Fly stays the production host until cutover (R97). Until then,
-  rule fixes that touch game ops land in `server/` as usual; the room object ports them.
+  backlog §5a R91–R98). Fly stays the production host until cutover (R97). Stage A runs
+  the unchanged server in one Durable Object on a Redis emulator
+  (`server/src/redisEmulator/`: keyspace, node-redis facade, a TypeScript twin per Lua
+  script), so fixes land in `server/` as usual.
 - **Standalone**: offline single-page mode; game state lives in the URL. Serve
   `server/public/` statically (`cd server/public && python -m http.server`) because the
   page loads `/js/...` and `/css/...` by absolute path; `file://` does not work.
@@ -94,13 +96,15 @@ npm run bots:train          # headless self-play
 | `validators/` | Zod schemas per domain (sanitize with `removeControlChars()`) |
 | `errors/GameError.ts` | error hierarchy (see Conventions) |
 | `bots/` | `botController.ts` (live driver), `engine.ts` (pure model), `strategies/`, `semantics/`, `llm/`, `harness/` |
+| `redisEmulator/` | Cloudflare stage A: in-memory keyspace (`store.ts`), node-redis facade (`client.ts`), Lua twins (`twins/`), DO write-through (`persistence.ts`) |
 | `frontend/` | vanilla TS UI compiled by esbuild into `public/js/`; store in `frontend/store/` |
 | `shared/` | rules and validation used by both frontend and backend |
 | `types/` | shared types; `socket-events.ts` is stale (backlog R31), so trust the Zod schemas and emit sites |
 | `__tests__/` | Jest; `helpers/mocks.ts` and `helpers/mockRedisSetup.ts` hold the shared mocks |
 
 `cloudflare/` (repo root): the Worker (`src/index.ts`, `headers.ts`, `health.ts`),
-`wrangler.toml` (production + `staging`), `node --test` tests in `test/`.
+`wrangler.toml` (production + `staging`), esbuild bundle (`build.mjs`: logger shim, Lua
+inlined by `inlineLua.mjs`), vitest tests in `test/`.
 
 Repo root: `docs/`, `scripts/` (dev, Fly, embeddings, maps), `fly.toml`,
 `docker-compose.yml` (run compose and `fly` from the repo root, not `server/`),
@@ -149,7 +153,11 @@ logic in `services/`, Swagger in `config/swagger.ts`.
 
 **Lua script**: `scripts/<name>.lua` with KEYS/ARGV/Returns header, export from
 `scripts/index.ts`, typed wrapper in the service, test in
-`__tests__/integration/luaScripts.test.ts` (real Redis) or with mocked `evalsha`.
+`__tests__/integration/luaScripts.test.ts` (real Redis) or with mocked `evalsha`. Then
+its TypeScript twin in `redisEmulator/twins/` (registered in `twins/registry.ts`, which
+won't typecheck without it) with cases in the matching `integration/luaTwins*.test.ts`.
+Changing a script's behaviour means changing its twin in the same PR; the twin tests
+compare both against real Redis. Inline Lua goes in `scripts/inline.ts`, not in a service.
 
 **Game rule**: `shared/gameRules.ts` or `config/gameConfig.ts`, then `services/game/`,
 then `frontend/game/`, then the bot engine (`bots/engine.ts`) and `npm run bots:parity`.
