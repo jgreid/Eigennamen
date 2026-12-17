@@ -17,6 +17,7 @@ import { loadGameFromURL } from './game.js';
 import { isClientConnected } from './clientAccessor.js';
 import { t } from './i18n.js';
 import { startSession } from './sessionStart.js';
+import { createRoomWithCode } from './roomCode.js';
 import type { JoinCreateResult } from './multiplayerTypes.js';
 
 // The session flag (set once the user leaves the setup screen for a game/room;
@@ -235,7 +236,8 @@ async function handleHostSubmit(): Promise<void> {
         return;
     }
 
-    const roomResult = validateRoomCode(roomId);
+    // Blank means "generate a code for me" (R89); a typed name is validated as before.
+    const roomResult = roomId ? validateRoomCode(roomId) : { valid: true, error: null };
     if (!roomResult.valid) {
         setFieldError('setup-host-error', roomResult.error ?? '');
         return;
@@ -262,11 +264,9 @@ async function handleHostSubmit(): Promise<void> {
 
         setupMultiplayerListeners();
 
-        const normalizedRoomId = roomId.toLocaleLowerCase('en-US');
-        const result: JoinCreateResult = await EigennamenClient.createRoom({
-            roomId: normalizedRoomId,
-            nickname: nickname,
-        });
+        const { result, roomId: normalizedRoomId } = await createRoomWithCode(roomId, (code) =>
+            EigennamenClient.createRoom({ roomId: code, nickname })
+        );
 
         safeSetItem('eigennamen-nickname', nickname);
         // currentRoomId is assigned inside onMultiplayerJoined (below); updateSettings

@@ -1,3 +1,4 @@
+import { isRoomSetupQuiet } from '../roomReady.js';
 import { state } from '../state.js';
 import { showToast, announceToScreenReader, closeModal } from '../ui.js';
 import { t } from '../i18n.js';
@@ -96,7 +97,7 @@ export function registerGameHandlers(): void {
                     classic: 'game.classicStarted',
                 };
                 const key = modeKeys[data.gameMode || 'match'] || 'game.classicStarted';
-                showToast(t(key), 'success', 5000);
+                if (!isRoomSetupQuiet()) showToast(t(key), 'success', 5000);
             }
         }
     });

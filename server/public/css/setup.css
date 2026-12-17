@@ -369,3 +369,26 @@
         display: none;
     }
 }
+
+/* "How to play" link under the setup board (R88) */
+.setup-how-to-play {
+    align-self: center;
+    background: none;
+    border: none;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 0.95rem;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+    padding: 8px 12px;
+}
+
+.setup-how-to-play:hover,
+.setup-how-to-play:focus-visible {
+    color: #fff;
+}
+
+/* Only on the home board; the Host/Join forms have their own focus. */
+.setup-board[hidden] ~ .setup-how-to-play {
+    display: none;
+}

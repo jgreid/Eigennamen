@@ -81,6 +81,7 @@ import { logger } from './logger.js';
 import { initClueUI } from './clueUI.js';
 import { initBotsUI, addBotFromForm, removeBot } from './botsUI.js';
 import { initGameLog } from './gameLog.js';
+import { closeRoomReady, copyRoomReadyLink, shareRoomReadyLink, fillEmptySeatsWithBots } from './roomReady.js';
 
 // Signal that the ES module loaded successfully
 (window as Window & { __appModuleLoaded?: boolean }).__appModuleLoaded = true;
@@ -134,6 +135,7 @@ setCardClickHandler(revealCard);
 // Register all modal close handlers
 registerModalCloseHandler('settings-modal', closeSettings);
 registerModalCloseHandler('help-modal', closeHelp);
+registerModalCloseHandler('room-ready-modal', closeRoomReady);
 registerModalCloseHandler('confirm-modal', closeConfirm);
 registerModalCloseHandler('confirm-end-turn-modal', closeEndTurnConfirm);
 registerModalCloseHandler('game-over-modal', closeGameOver);
@@ -200,6 +202,23 @@ function setupEventListeners(): void {
                 break;
             case 'open-help':
                 openHelp();
+                break;
+            // Room-ready panel (R88)
+            case 'room-ready-copy':
+                void copyRoomReadyLink();
+                break;
+            case 'room-ready-share':
+                void shareRoomReadyLink();
+                break;
+            case 'room-ready-fill-bots':
+                fillEmptySeatsWithBots();
+                break;
+            case 'room-ready-help':
+                closeRoomReady();
+                openHelp();
+                break;
+            case 'close-room-ready':
+                closeRoomReady();
                 break;
             case 'close-help':
                 closeHelp();

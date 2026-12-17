@@ -1,6 +1,6 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
-const { sel, goToGame, createRoom, openChat } = require('./helpers');
+const { sel, goToGame, createRoom, openChat, dismissRoomReady } = require('./helpers');
 
 /**
  * Multiplayer E2E Tests
@@ -181,6 +181,7 @@ test.describe('Two-Player Game Flow', () => {
             await player1.locator(sel.mpActionBtn).click();
 
             await player1.waitForSelector(sel.mpIndicatorActive, { timeout: 15000 });
+            await dismissRoomReady(player1);
 
             // Player 2: Join the room
             await goToGame(player2);

@@ -546,5 +546,43 @@
     "hoursAgo": "il y a {{count}} heures",
     "dayAgo": "il y a {{count}} jour",
     "daysAgo": "il y a {{count}} jours"
+  },
+  "setup": {
+    "subtitle": "Joue avec tes amis en ligne ou hors ligne",
+    "host": "Héberger",
+    "join": "Rejoindre",
+    "local": "Local",
+    "joinTitle": "Rejoindre une partie",
+    "hostTitle": "Héberger une partie",
+    "nickname": "Ton pseudo",
+    "nicknamePlaceholder": "Saisis ton nom",
+    "roomId": "ID du salon",
+    "joinRoomPlaceholder": "ex. k7m-q2x",
+    "joinRoomHint": "Saisis l’ID du salon partagé par l’hôte",
+    "hostRoomLabel": "ID du salon (facultatif)",
+    "hostRoomPlaceholder": "Laisse vide pour un code aléatoire",
+    "hostRoomHint": "Tu recevras un lien d’invitation à partager dès que le salon sera prêt",
+    "redTeamName": "Nom de l’équipe rouge",
+    "blueTeamName": "Nom de l’équipe bleue",
+    "gameMode": "Mode de jeu",
+    "turnTimer": "Minuteur de tour",
+    "joinButton": "Rejoindre la partie",
+    "createButton": "Créer la partie",
+    "back": "Retour"
+  },
+  "roomReady": {
+    "title": "Ton salon est prêt",
+    "lead": "Envoie ce lien à tes amis. En l’ouvrant, ils arrivent directement sur l’écran pour rejoindre.",
+    "linkLabel": "Lien d’invitation",
+    "copy": "Copier",
+    "share": "Partager",
+    "codeLabel": "Code du salon :",
+    "botsLead": "Pas assez de joueurs, ou envie d’essayer ? Des coéquipiers IA peuvent occuper les places libres, et tu deviens Agent de terrain.",
+    "fillBots": "Remplir les places libres avec des bots",
+    "howToPlay": "Comment jouer",
+    "done": "C’est parti",
+    "shareText": "Rejoins ma partie d’Eigennamen !",
+    "botsAdded": "{{count}} bot(s) ajouté(s). Amuse-toi bien !",
+    "noFreeSeats": "Toutes les places sont déjà prises."
   }
 }

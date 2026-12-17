@@ -369,7 +369,9 @@
     background: rgba(255, 255, 255, 0.05);
     border-radius: 4px;
     font-size: 0.8rem;
-    transition: background 0.2s, opacity 0.3s;
+    transition:
+        background 0.2s,
+        opacity 0.3s;
 }
 
 /* Join/leave animations */

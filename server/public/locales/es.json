@@ -546,5 +546,43 @@
     "hoursAgo": "hace {{count}} horas",
     "dayAgo": "hace {{count}} día",
     "daysAgo": "hace {{count}} días"
+  },
+  "setup": {
+    "subtitle": "Juega con amigos en línea o sin conexión",
+    "host": "Anfitrión",
+    "join": "Unirse",
+    "local": "Local",
+    "joinTitle": "Unirse a una partida",
+    "hostTitle": "Crear una partida",
+    "nickname": "Tu apodo",
+    "nicknamePlaceholder": "Escribe tu nombre",
+    "roomId": "ID de sala",
+    "joinRoomPlaceholder": "p. ej. k7m-q2x",
+    "joinRoomHint": "Escribe el ID de sala que compartió el anfitrión",
+    "hostRoomLabel": "ID de sala (opcional)",
+    "hostRoomPlaceholder": "Déjalo en blanco para un código aleatorio",
+    "hostRoomHint": "Cuando la sala esté lista recibirás un enlace de invitación para compartir",
+    "redTeamName": "Nombre del equipo rojo",
+    "blueTeamName": "Nombre del equipo azul",
+    "gameMode": "Modo de juego",
+    "turnTimer": "Temporizador de turno",
+    "joinButton": "Unirse a la partida",
+    "createButton": "Crear partida",
+    "back": "Atrás"
+  },
+  "roomReady": {
+    "title": "Tu sala está lista",
+    "lead": "Envía este enlace a tus amigos. Al abrirlo irán directamente a la pantalla para unirse.",
+    "linkLabel": "Enlace de invitación",
+    "copy": "Copiar",
+    "share": "Compartir",
+    "codeLabel": "Código de sala:",
+    "botsLead": "¿Faltan jugadores o solo quieres probar? Compañeros de IA pueden ocupar los puestos libres y tú serás Agente de campo.",
+    "fillBots": "Ocupar puestos libres con bots",
+    "howToPlay": "Cómo se juega",
+    "done": "¡Vamos!",
+    "shareText": "¡Únete a mi partida de Eigennamen!",
+    "botsAdded": "Se añadieron {{count}} bot(s). ¡Diviértete!",
+    "noFreeSeats": "Todos los puestos ya están ocupados."
   }
 }

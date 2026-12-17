@@ -6,6 +6,8 @@ import { UI, validateNickname, validateRoomCode } from './constants.js';
 import { logger } from './logger.js';
 import { t } from './i18n.js';
 import { startSession } from './sessionStart.js';
+import { createRoomWithCode } from './roomCode.js';
+import { openRoomReady, quietRoomSetupToasts } from './roomReady.js';
 import {
     updateMpIndicator,
     updateRoomSettingsNavVisibility,
@@ -284,7 +286,8 @@ async function handleCreateGame(): Promise<void> {
         return;
     }
 
-    const roomValidation = validateRoomCode(roomId);
+    // Blank means "generate a code for me" (R89); a typed name is validated as before.
+    const roomValidation = roomId ? validateRoomCode(roomId) : { valid: true, error: null };
     if (!roomValidation.valid) {
         setFieldError(roomValidation.error ?? '', 'create-error');
         return;
@@ -309,12 +312,9 @@ async function handleCreateGame(): Promise<void> {
         // race condition where game:started arrives before listeners are ready
         setupMultiplayerListeners();
 
-        // Use toLocaleLowerCase('en-US') to match the server-side normalization
-        const normalizedRoomId = roomId.toLocaleLowerCase('en-US');
-        const result: JoinCreateResult = await EigennamenClient.createRoom({
-            roomId: normalizedRoomId,
-            nickname: nickname,
-        });
+        const { result, roomId: normalizedRoomId } = await createRoomWithCode(roomId, (code) =>
+            EigennamenClient.createRoom({ roomId: code, nickname })
+        );
 
         if (signal.aborted) return;
 
@@ -468,10 +468,16 @@ export function onMultiplayerJoined(
     updateRoleBanner();
     updateForfeitButton();
 
+    // A freshly created room opens the room-ready panel (R88); hush the routine
+    // settings/game-started toasts it would otherwise stack under.
+    if (isHostParam) quietRoomSetupToasts();
+
     // Close modal after brief delay and show appropriate message
     setTimeout(() => {
         closeMultiplayer();
-        if (state.isHost && state.currentRoomId) {
+        if (isHostParam && state.currentRoomId) {
+            openRoomReady(state.currentRoomId);
+        } else if (state.isHost && state.currentRoomId) {
             showToast(t('multiplayer.gameCreatedShare', { roomId: state.currentRoomId }), 'success', 8000);
         } else {
             showToast(t('multiplayer.connectedToGame'), 'success');
