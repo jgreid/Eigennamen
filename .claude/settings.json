@@ -25,7 +25,11 @@
       "Bash(flyctl deploy:*)",
       "Bash(fly secrets:*)",
       "Read(./server/.env)",
-      "Read(./.env)"
+      "Read(./.env)",
+      "Bash(npx wrangler deploy:*)",
+      "Bash(wrangler deploy:*)",
+      "Bash(npx wrangler secret:*)",
+      "Bash(wrangler secret:*)"
     ]
   },
   "hooks": {

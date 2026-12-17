@@ -1,0 +1,42 @@
+# Eigennamen on Cloudflare Workers (migration in progress: docs/CLOUDFLARE_MIGRATION.md).
+#
+# Phase 1: one Worker that serves the game UI from ../server/public as static
+# assets and answers /health with the build identity. Rooms (Durable Objects)
+# arrive in phase 2. The Fly.io app keeps serving players until cutover.
+#
+# Deploy: .github/workflows/deploy-cloudflare.yml deploys `--env staging` after
+# every green CI run on main (once DEPLOY_ENABLED is set). Production (the
+# top-level Worker) is a manual dispatch until cutover, then a `v*` tag. By hand:
+#   npm ci
+#   npx wrangler login                                   # one-time
+#   npx wrangler deploy --env staging --var APP_VERSION:<v> --var GIT_SHA:<sha>
+# Without the --vars, /health reads version "dev" and sha "unknown".
+#
+# Local dev: `npm run dev` → http://127.0.0.1:8787 (standalone mode works).
+
+name = "eigennamen"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# The UI is the same server/public/ the Express app serves; `npm run build` in
+# server/ keeps its bundle current (the compiled bundle is committed).
+# run_worker_first: every request passes through the Worker so asset responses
+# get the same security headers (CSP, HSTS, frame-ancestors) as on Fly.
+[assets]
+directory = "../server/public"
+binding = "ASSETS"
+run_worker_first = true
+
+[vars]
+ENVIRONMENT = "production"
+
+[observability]
+enabled = true
+
+# Staging: its own Worker (and, from phase 2, its own Durable Object namespace,
+# so rooms never cross environments). `vars` are not inherited by environments.
+[env.staging]
+name = "eigennamen-staging"
+
+[env.staging.vars]
+ENVIRONMENT = "staging"

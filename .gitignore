@@ -28,3 +28,6 @@ server/src/bots/data/semantic-maps/*
 # Environment
 .env
 *.log
+
+# Wrangler local state and dry-run bundles
+cloudflare/.wrangler/

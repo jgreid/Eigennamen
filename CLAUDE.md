@@ -10,6 +10,10 @@ code is the source of truth, and this file tells you where to look.
 - **Multiplayer** (default): Node 22+ / TypeScript, Express 5, Socket.io, Redis (Lua
   scripts for every atomic game op). Rooms, reconnection, spectators, history/replays,
   admin dashboard, PWA. Deployed to Fly.io as a **single machine** (see Scaling below).
+- **Cloudflare migration (in progress)**: hosting is moving to Cloudflare Workers + Durable
+  Objects (`cloudflare/`, [docs/CLOUDFLARE_MIGRATION.md](docs/CLOUDFLARE_MIGRATION.md),
+  backlog §5a R91–R97). Fly stays the production host until cutover (R97). Until then,
+  rule fixes that touch game ops land in `server/` as usual; the room object ports them.
 - **Standalone**: offline single-page mode; game state lives in the URL. Serve
   `server/public/` statically (`cd server/public && python -m http.server`) because the
   page loads `/js/...` and `/css/...` by absolute path; `file://` does not work.
@@ -33,7 +37,8 @@ code is the source of truth, and this file tells you where to look.
    `npm run lint`, `npm run lint:promises`, `npm run format:check`, `npm run typecheck`,
    `npm run typecheck:test`.
    Also run `npm run build` when you touch `src/frontend/` (the compiled bundle in
-   `public/js/` is committed and must match the source).
+   `public/js/` is committed and must match the source). When you touch `cloudflare/`,
+   run `npm run typecheck && npm test && npm run dry-run` there (CI's `Cloudflare Worker` job).
 2. Open work lives in **[docs/BACKLOG.md](docs/BACKLOG.md)**. Pick items from there, and
    update the item's status in the same PR that closes it. The older ledgers
    (HARDENING / IMPROVEMENT / CODEBASE_REVIEW / REVIEW_2026-09) are frozen history; code
@@ -94,9 +99,12 @@ npm run bots:train          # headless self-play
 | `types/` | shared types; `socket-events.ts` is stale (backlog R31), so trust the Zod schemas and emit sites |
 | `__tests__/` | Jest; `helpers/mocks.ts` and `helpers/mockRedisSetup.ts` hold the shared mocks |
 
+`cloudflare/` (repo root): the Worker (`src/index.ts`, `headers.ts`, `health.ts`),
+`wrangler.toml` (production + `staging`), `node --test` tests in `test/`.
+
 Repo root: `docs/`, `scripts/` (dev, Fly, embeddings, maps), `fly.toml`,
 `docker-compose.yml` (run compose and `fly` from the repo root, not `server/`),
-`.github/workflows/` (`ci.yml`, `codeql.yml`, `deploy.yml`, `release.yml`).
+`.github/workflows/` (`ci.yml`, `codeql.yml`, `deploy.yml`, `deploy-cloudflare.yml`, `release.yml`).
 
 ## Architecture in one screen
 
@@ -253,7 +261,10 @@ not runtime vars.
   (fails on any critical or unknown high advisory in production deps) → `CI Passed`.
 - `deploy.yml` deploys `main` to Fly.io (`eigennamen`, region `iad`, 2 GB VM for the
   embedding bake) after CI passes, then checks `/health/ready`.
-- Dependabot opens weekly grouped PRs for npm, Actions and Docker.
+- `deploy-cloudflare.yml` deploys the Worker to `eigennamen-staging` after green CI on
+  `main` (skips until the `DEPLOY_ENABLED` variable is set); production is a manual
+  dispatch until cutover. `/health` on the Worker reports `version` and `sha`.
+- Dependabot opens weekly grouped PRs for npm (`server/`, `cloudflare/`), Actions and Docker.
 - Health: `/health`, `/health/ready`, `/health/live`, `/health/metrics`,
   `/health/metrics/prometheus` (metrics need Basic auth in production), plus `/api-docs`.
 
@@ -267,6 +278,7 @@ not runtime vars.
 | [docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md) | Mocking Redis, E2E, coverage |
 | [docs/ADDING_A_FEATURE.md](docs/ADDING_A_FEATURE.md) | End-to-end socket-event example |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), [docs/BACKUP_AND_DR.md](docs/BACKUP_AND_DR.md) | Ops |
+| [docs/CLOUDFLARE_MIGRATION.md](docs/CLOUDFLARE_MIGRATION.md) | The move to Workers + Durable Objects: architecture, deploys, first-deploy setup |
 | [docs/INTELLIGENT_BOTS_SPEC.md](docs/INTELLIGENT_BOTS_SPEC.md) | Bot design and gameplay contracts |
 | [docs/BOT_EMBEDDINGS.md](docs/BOT_EMBEDDINGS.md), [docs/BOT_SEMANTIC_MAPS.md](docs/BOT_SEMANTIC_MAPS.md), [docs/BOT_LLM.md](docs/BOT_LLM.md) | Bot semantic tiers |
 | [docs/BOT_CLUE_LESSONS.md](docs/BOT_CLUE_LESSONS.md), [docs/BOT_NUANCE_PLAN.md](docs/BOT_NUANCE_PLAN.md) | Bot tuning history and plan |
