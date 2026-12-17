@@ -1,0 +1,124 @@
+/**
+ * Helpers for Lua-twin parity tests (redisEmulator/twins): mirror a real Redis
+ * keyspace into the emulator store, run a script on real Redis and its twin on
+ * the store with the same KEYS/ARGV, and compare replies and keyspaces in a
+ * canonical form.
+ *
+ * Canonical form: JSON string values are parsed; null/undefined object fields
+ * are dropped and empty arrays/objects are treated alike (cjson encodes an empty
+ * Lua table as `{}`, and Lua results omit nullable fields, the Upstash contract
+ * in CLAUDE.md). TTLs compare as "none" or a whole-second count within 2s.
+ */
+import type { RedisClientType } from 'redis';
+
+import { MemoryRedisStore } from '../../redisEmulator/store';
+import type { LuaTwin } from '../../redisEmulator/twins/types';
+
+/** The app's narrowed RedisClient or node-redis's own client; cast to the full API here. */
+type AnyRedis = unknown;
+
+export function canon(value: unknown): unknown {
+    if (typeof value === 'string') {
+        const t = value.trim();
+        if ((t.startsWith('{') && t.endsWith('}')) || (t.startsWith('[') && t.endsWith(']'))) {
+            try {
+                return canon(JSON.parse(t));
+            } catch {
+                return value;
+            }
+        }
+        return value;
+    }
+    if (Array.isArray(value)) return value.length === 0 ? '<empty>' : value.map(canon);
+    if (value && typeof value === 'object') {
+        const entries = Object.entries(value as Record<string, unknown>)
+            .filter(([, v]) => v !== null && v !== undefined)
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([k, v]) => [k, canon(v)] as const);
+        return entries.length === 0 ? '<empty>' : Object.fromEntries(entries);
+    }
+    return value;
+}
+
+interface KeyDump {
+    type: string;
+    value: unknown;
+    ttl: number;
+}
+
+/** Real keys matching `pattern`, as { key: { type, value, ttl } }. */
+export async function dumpReal(redis: AnyRedis, pattern: string): Promise<Record<string, KeyDump>> {
+    const r = redis as RedisClientType;
+    const out: Record<string, KeyDump> = {};
+    for (const key of (await r.keys(pattern)).sort()) {
+        const type = await r.type(key);
+        let value: unknown;
+        if (type === 'string') value = await r.get(key);
+        else if (type === 'set') value = (await r.sMembers(key)).sort();
+        else if (type === 'zset') value = await r.zRangeWithScores(key, 0, -1);
+        else if (type === 'list') value = await r.lRange(key, 0, -1);
+        out[key] = { type, value, ttl: await r.ttl(key) };
+    }
+    return out;
+}
+
+export function dumpEmu(store: MemoryRedisStore, pattern: string): Record<string, KeyDump> {
+    const out: Record<string, KeyDump> = {};
+    for (const key of store.keys(pattern).sort()) {
+        const type = store.type(key);
+        let value: unknown;
+        if (type === 'string') value = store.get(key);
+        else if (type === 'set') value = store.smembers(key).sort();
+        else if (type === 'zset') value = store.zrangeWithScores(key, 0, -1);
+        else if (type === 'list') value = store.lrange(key, 0, -1);
+        out[key] = { type, value, ttl: store.ttl(key) };
+    }
+    return out;
+}
+
+/** A fresh store holding a copy of the real keys matching `pattern` (TTLs included). */
+export async function mirrorIntoStore(redis: AnyRedis, pattern: string): Promise<MemoryRedisStore> {
+    const store = new MemoryRedisStore();
+    const dump = await dumpReal(redis, pattern);
+    for (const [key, { type, value, ttl }] of Object.entries(dump)) {
+        if (type === 'string') store.set(key, value as string);
+        else if (type === 'set') store.sadd(key, ...(value as string[]));
+        else if (type === 'zset') store.zadd(key, value as Array<{ value: string; score: number }>);
+        else if (type === 'list') store.lpush(key, ...[...(value as string[])].reverse());
+        if (ttl > 0) store.expire(key, ttl);
+    }
+    return store;
+}
+
+/** Throws a readable diff-friendly object when the two keyspaces differ. */
+export function keyspaceCanon(dump: Record<string, KeyDump>): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    for (const [key, { type, value, ttl }] of Object.entries(dump)) {
+        out[key] = { type, value: canon(value), ttl: ttl < 0 ? ttl : 'set' };
+    }
+    return out;
+}
+
+export function ttlsClose(a: Record<string, KeyDump>, b: Record<string, KeyDump>): string[] {
+    const bad: string[] = [];
+    for (const key of Object.keys(a)) {
+        const x = a[key]?.ttl ?? -2;
+        const y = b[key]?.ttl ?? -2;
+        if (x > 0 && y > 0 ? Math.abs(x - y) > 2 : x !== y) bad.push(`${key}: ${x} vs ${y}`);
+    }
+    return bad;
+}
+
+/** Run a script on Redis and its twin on the store; replies in canonical form. */
+export async function runBoth(
+    redis: AnyRedis,
+    store: MemoryRedisStore,
+    script: string,
+    twin: LuaTwin,
+    keys: string[],
+    argv: string[]
+): Promise<{ real: unknown; emu: unknown }> {
+    const real = await (redis as RedisClientType).eval(script, { keys, arguments: argv });
+    const emu = twin(store, keys, argv);
+    return { real: canon(real), emu: canon(emu) };
+}

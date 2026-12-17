@@ -7,9 +7,14 @@
  */
 process.env['REDIS_URL'] = 'memory';
 
-import { connectRedis, disconnectRedis, getRedis } from '../../config/redis';
+import type { RedisClientType } from 'redis';
+
+import { connectRedis, disconnectRedis, getRedis as getAppRedis } from '../../config/redis';
 import { MemoryRedisStore, WrongTypeError } from '../../redisEmulator/store';
 import { hashString, seededRandom } from '../../services/game/boardGenerator';
+
+/** The full node-redis API (the app's RedisClient type narrows it to what services use). */
+const getRedis = (): RedisClientType => getAppRedis() as unknown as RedisClientType;
 
 const CONNECT_TIMEOUT_MS = 20000;
 const PREFIX = 'emu:';
