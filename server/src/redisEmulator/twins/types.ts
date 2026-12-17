@@ -49,3 +49,22 @@ export function saveKeepingTtl(
 ): void {
     store.set(key, JSON.stringify(value), { EX: currentTtl > 0 ? currentTtl : defaultTtl });
 }
+
+/**
+ * Lua truthiness of a field read from a cjson-decoded table: only a missing
+ * field (nil) and `false` are falsy. JSON null decodes to `cjson.null`, which is
+ * truthy, and so are `0` and `''`.
+ */
+export function luaTruthy(value: unknown): boolean {
+    return value !== undefined && value !== false;
+}
+
+/** `pcall(cjson.decode, raw)` for a table result; null when decoding fails or yields a non-table. */
+export function decodeTable(raw: string): Record<string, unknown> | null {
+    try {
+        const v = JSON.parse(raw) as unknown;
+        return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+    } catch {
+        return null;
+    }
+}

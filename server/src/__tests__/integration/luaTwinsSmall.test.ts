@@ -7,29 +7,19 @@
  */
 process.env['REDIS_URL'] = 'memory';
 
-import type { RedisClientType } from 'redis';
-import type { LuaTwin } from '../../redisEmulator/twins/types';
+import type { TwinSuite } from '../helpers/twinParity';
 
-import { connectRedis, disconnectRedis, getRedis as getAppRedis } from '../../config/redis';
+import { connectRedis, disconnectRedis, getRedis } from '../../config/redis';
 import * as scripts from '../../scripts';
 import * as twins from '../../redisEmulator/twins/smallTwins';
-import { dumpEmu, dumpReal, keyspaceCanon, mirrorIntoStore, runBoth, ttlsClose } from '../helpers/twinParity';
+import { describeTwinCases } from '../helpers/twinParity';
 
 const CONNECT_TIMEOUT_MS = 20000;
-const getRedis = (): RedisClientType => getAppRedis() as unknown as RedisClientType;
-
-type Seed = (r: RedisClientType) => Promise<unknown>;
-interface Case {
-    name: string;
-    seed?: Seed;
-    keys: string[];
-    argv: string[];
-}
 
 const player = (extra: Record<string, unknown> = {}): string =>
     JSON.stringify({ sessionId: 's1', roomCode: 'ROOM1', team: 'red', nickname: 'Ann', ...extra });
 
-const suites: Array<{ script: string; twin: LuaTwin; label: string; cases: Case[] }> = [
+const suites: TwinSuite[] = [
     {
         label: 'atomicRateLimit',
         script: scripts.ATOMIC_RATE_LIMIT_SCRIPT,
@@ -378,26 +368,9 @@ describe('short-script twins match the Lua scripts on real Redis', () => {
         await disconnectRedis();
     }, CONNECT_TIMEOUT_MS);
 
-    for (const { label, script, twin, cases } of suites) {
-        describe(label, () => {
-            for (const c of cases) {
-                it(c.name, async () => {
-                    const redis = getRedis();
-                    await redis.flushDb();
-                    if (c.seed) await c.seed(redis);
-                    const store = await mirrorIntoStore(redis, '*');
-                    const { real, emu } = await runBoth(redis, store, script, twin, c.keys, c.argv);
-                    expect(emu).toEqual(real);
-                    const realDump = await dumpReal(redis, '*');
-                    const emuDump = dumpEmu(store, '*');
-                    expect(keyspaceCanon(emuDump)).toEqual(keyspaceCanon(realDump));
-                    expect(ttlsClose(realDump, emuDump)).toEqual([]);
-                });
-            }
-        });
-    }
+    describeTwinCases(getRedis, suites);
 
-    it('covers every short script it claims to', () => {
-        expect(suites.map((s) => s.label)).toHaveLength(Object.keys(twins).length);
+    it('has a suite for every twin in the module', () => {
+        expect(suites.map((s) => s.label + 'Twin').sort()).toEqual(Object.keys(twins).sort());
     });
 });

@@ -4,7 +4,7 @@
  */
 import type { LuaTwin } from './types';
 
-import { toNumber } from './types';
+import { decodeTable, toNumber } from './types';
 
 // atomicRateLimit.lua · KEYS[1] counter · ARGV: window seconds (default 60)
 export const atomicRateLimitTwin: LuaTwin = (store, keys, argv) => {
@@ -76,22 +76,13 @@ export const atomicGenerateReconnectTokenTwin: LuaTwin = (store, keys, argv) => 
     return argv[0];
 };
 
-function decodeObject(raw: string): Record<string, unknown> | null {
-    try {
-        const v = JSON.parse(raw) as unknown;
-        return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
-    } catch {
-        return null;
-    }
-}
-
 // atomicPersistGameState.lua · KEYS: game, room, players set · ARGV: game JSON, ttl (86400)
 export const atomicPersistGameStateTwin: LuaTwin = (store, keys, argv) => {
     const [gameKey, roomKey, playersKey] = keys as [string, string, string];
     const ttl = toNumber(argv[1]) ?? 86400;
     const raw = store.get(roomKey);
     if (raw === null) return 'NO_ROOM';
-    const room = decodeObject(raw);
+    const room = decodeTable(raw);
     if (!room) return 'NO_ROOM';
     room['status'] = 'playing';
     store.set(gameKey, argv[0] as string, { EX: ttl });
@@ -136,7 +127,7 @@ export const atomicRemovePlayerTwin: LuaTwin = (store, keys, argv) => {
     const sessionId = argv[0] as string;
     const raw = store.get(playerKey);
     if (raw === null) return null;
-    const player = decodeObject(raw);
+    const player = decodeTable(raw);
     if (!player) {
         store.del(playerKey);
         return null;
@@ -159,7 +150,7 @@ export const atomicValidateReconnectTokenTwin: LuaTwin = (store, keys, argv) => 
     const [tokenKey, sessionKey] = keys as [string, string];
     const raw = store.get(tokenKey);
     if (raw === null) return 'NOT_FOUND';
-    const parsed = decodeObject(raw);
+    const parsed = decodeTable(raw);
     if (!parsed) return 'NOT_FOUND';
     if (parsed['sessionId'] !== argv[0]) return 'SESSION_MISMATCH';
     store.del(tokenKey);
@@ -177,7 +168,7 @@ export const atomicSetSocketMappingTwin: LuaTwin = (store, keys, argv) => {
     if (raw === null) return null;
     store.set(socketKey, argv[0] as string, { EX: socketTtl });
     if (lastIP !== '') {
-        const player = decodeObject(raw);
+        const player = decodeTable(raw);
         if (!player) return 'CORRUPTED_DATA';
         // Lua: assigning nil removes the field.
         if (lastIP === undefined) delete player['lastIP'];

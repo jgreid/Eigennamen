@@ -122,3 +122,43 @@ export async function runBoth(
     const emu = twin(store, keys, argv);
     return { real: canon(real), emu: canon(emu) };
 }
+
+export type TwinSeed = (r: RedisClientType) => Promise<unknown>;
+export interface TwinCase {
+    name: string;
+    seed?: TwinSeed;
+    keys: string[];
+    argv: string[];
+}
+export interface TwinSuite {
+    label: string;
+    script: string;
+    twin: LuaTwin;
+    cases: TwinCase[];
+}
+
+/**
+ * One Jest test per case: flush, seed real Redis, mirror into a fresh store,
+ * run script and twin, then require the same reply, keyspace and TTLs (±2s).
+ * Call inside a describe whose beforeAll connects the app's Redis.
+ */
+export function describeTwinCases(redis: () => AnyRedis, suites: TwinSuite[]): void {
+    for (const { label, script, twin, cases } of suites) {
+        describe(label, () => {
+            for (const c of cases) {
+                it(c.name, async () => {
+                    const r = redis() as RedisClientType;
+                    await r.flushDb();
+                    if (c.seed) await c.seed(r);
+                    const store = await mirrorIntoStore(r, '*');
+                    const { real, emu } = await runBoth(r, store, script, twin, c.keys, c.argv);
+                    expect(emu).toEqual(real);
+                    const realDump = await dumpReal(r, '*');
+                    const emuDump = dumpEmu(store, '*');
+                    expect(keyspaceCanon(emuDump)).toEqual(keyspaceCanon(realDump));
+                    expect(ttlsClose(realDump, emuDump)).toEqual([]);
+                });
+            }
+        });
+    }
+}
