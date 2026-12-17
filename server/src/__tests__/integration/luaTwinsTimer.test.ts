@@ -83,7 +83,7 @@ const suites: TwinSuite[] = [
         twin: twins.atomicPauseTimerTwin,
         cases: [
             { name: 'pauses', seed: seedTimer(), keys: [KEY], argv: [String(NOW), '3600'] },
-            { name: 'defaults and TIME fallback', seed: seedLiveTimer(), keys: [KEY], argv: [] },
+            { name: 'defaults and TIME fallback', seed: seedLiveTimer(), keys: [KEY], argv: [], serverClock: true },
             {
                 name: 'false paused is not paused',
                 seed: seedTimer({ paused: false }),

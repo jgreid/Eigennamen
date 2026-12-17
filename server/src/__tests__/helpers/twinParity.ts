@@ -129,12 +129,24 @@ export interface TwinCase {
     seed?: TwinSeed;
     keys: string[];
     argv: string[];
+    /** The script reads Redis TIME: real and emulated clocks differ by a few ms, so mask them. */
+    serverClock?: boolean;
 }
 export interface TwinSuite {
     label: string;
     script: string;
     twin: LuaTwin;
     cases: TwinCase[];
+}
+
+/** Replace millisecond timestamps within a minute of now with a marker (deep). */
+export function maskNow(value: unknown): unknown {
+    if (typeof value === 'number') return Math.abs(value - Date.now()) < 60_000 ? '<now>' : value;
+    if (Array.isArray(value)) return value.map(maskNow);
+    if (value && typeof value === 'object') {
+        return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, maskNow(v)]));
+    }
+    return value;
 }
 
 /**
@@ -152,10 +164,11 @@ export function describeTwinCases(redis: () => AnyRedis, suites: TwinSuite[]): v
                     if (c.seed) await c.seed(r);
                     const store = await mirrorIntoStore(r, '*');
                     const { real, emu } = await runBoth(r, store, script, twin, c.keys, c.argv);
-                    expect(emu).toEqual(real);
+                    const mask = c.serverClock ? maskNow : (v: unknown): unknown => v;
+                    expect(mask(emu)).toEqual(mask(real));
                     const realDump = await dumpReal(r, '*');
                     const emuDump = dumpEmu(store, '*');
-                    expect(keyspaceCanon(emuDump)).toEqual(keyspaceCanon(realDump));
+                    expect(mask(keyspaceCanon(emuDump))).toEqual(mask(keyspaceCanon(realDump)));
                     expect(ttlsClose(realDump, emuDump)).toEqual([]);
                 });
             }

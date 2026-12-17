@@ -163,6 +163,24 @@ export async function handleDisconnect(sessionId: string, expectedSocketId?: str
 }
 
 /**
+ * Atomically dequeue entries due for cleanup (ZRANGEBYSCORE + ZREM), so multiple
+ * instances never process the same entry: each is removed before it is returned.
+ * KEYS[1] schedule zset · ARGV: max score (now ms), limit. Exported so the
+ * Cloudflare Redis emulator can run its TypeScript twin (redisEmulator/twins).
+ */
+export const DEQUEUE_CLEANUPS_SCRIPT = `
+            local entries = redis.call('ZRANGEBYSCORE', KEYS[1], 0, ARGV[1], 'LIMIT', 0, tonumber(ARGV[2]))
+            if #entries == 0 then return {} end
+            for _, entry in ipairs(entries) do
+                redis.call('ZREM', KEYS[1], entry)
+            end
+            return entries
+        `;
+
+/** Trim schedule entries scored at or below ARGV[1]. KEYS[1] schedule zset. */
+export const TRIM_CLEANUPS_SCRIPT = "return redis.call('ZREMRANGEBYSCORE', KEYS[1], 0, ARGV[1])";
+
+/**
  * Process scheduled player cleanups
  * Run this periodically to clean up disconnected players
  */
@@ -171,19 +189,8 @@ export async function processScheduledCleanups(limit: number = 50): Promise<numb
     const now = Date.now();
 
     try {
-        // Atomically dequeue entries due for cleanup using ZRANGEBYSCORE + ZREM.
-        // This Lua script ensures that multiple instances don't process the same
-        // entries — each entry is removed before being returned.
-        const dequeueScript = `
-            local entries = redis.call('ZRANGEBYSCORE', KEYS[1], 0, ARGV[1], 'LIMIT', 0, tonumber(ARGV[2]))
-            if #entries == 0 then return {} end
-            for _, entry in ipairs(entries) do
-                redis.call('ZREM', KEYS[1], entry)
-            end
-            return entries
-        `;
         const toCleanup = (await withTimeout(
-            redis.eval(dequeueScript, {
+            redis.eval(DEQUEUE_CLEANUPS_SCRIPT, {
                 keys: ['scheduled:player:cleanup'],
                 arguments: [now.toString(), limit.toString()],
             }),
@@ -201,7 +208,7 @@ export async function processScheduledCleanups(limit: number = 50): Promise<numb
         try {
             const oneDayAgo = now - 24 * 60 * 60 * 1000;
             await withTimeout(
-                redis.eval("return redis.call('ZREMRANGEBYSCORE', KEYS[1], 0, ARGV[1])", {
+                redis.eval(TRIM_CLEANUPS_SCRIPT, {
                     keys: ['scheduled:player:cleanup'],
                     arguments: [oneDayAgo.toString()],
                 }),

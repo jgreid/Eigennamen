@@ -7,11 +7,13 @@
  */
 process.env['REDIS_URL'] = 'memory';
 
-import type { TwinSuite } from '../helpers/twinParity';
+import type { TwinSeed, TwinSuite } from '../helpers/twinParity';
 
 import { connectRedis, disconnectRedis, getRedis } from '../../config/redis';
 import * as scripts from '../../scripts';
 import * as twins from '../../redisEmulator/twins/smallTwins';
+import * as inlineTwins from '../../redisEmulator/twins/inlineTwins';
+import { DEQUEUE_CLEANUPS_SCRIPT, TRIM_CLEANUPS_SCRIPT } from '../../services/player/cleanup';
 import { describeTwinCases } from '../helpers/twinParity';
 
 const CONNECT_TIMEOUT_MS = 20000;
@@ -359,6 +361,38 @@ const suites: TwinSuite[] = [
     },
 ];
 
+const schedule: TwinSeed = (r) =>
+    r.zAdd('scheduled:player:cleanup', [
+        { value: 'a', score: 10 },
+        { value: 'b', score: 20 },
+        { value: 'c', score: 30 },
+        { value: 'd', score: 40 },
+    ]);
+const SCHED = ['scheduled:player:cleanup'];
+
+const inlineSuites: TwinSuite[] = [
+    {
+        label: 'dequeueCleanups',
+        script: DEQUEUE_CLEANUPS_SCRIPT,
+        twin: inlineTwins.dequeueCleanupsTwin,
+        cases: [
+            { name: 'dequeues due entries up to the limit', seed: schedule, keys: SCHED, argv: ['35', '2'] },
+            { name: 'all due', seed: schedule, keys: SCHED, argv: ['100', '50'] },
+            { name: 'nothing due', seed: schedule, keys: SCHED, argv: ['5', '50'] },
+            { name: 'empty schedule', keys: SCHED, argv: ['100', '50'] },
+        ],
+    },
+    {
+        label: 'trimCleanups',
+        script: TRIM_CLEANUPS_SCRIPT,
+        twin: inlineTwins.trimCleanupsTwin,
+        cases: [
+            { name: 'trims old entries', seed: schedule, keys: SCHED, argv: ['20'] },
+            { name: 'empty schedule', keys: SCHED, argv: ['20'] },
+        ],
+    },
+];
+
 describe('short-script twins match the Lua scripts on real Redis', () => {
     beforeAll(async () => {
         await connectRedis();
@@ -368,9 +402,10 @@ describe('short-script twins match the Lua scripts on real Redis', () => {
         await disconnectRedis();
     }, CONNECT_TIMEOUT_MS);
 
-    describeTwinCases(getRedis, suites);
+    describeTwinCases(getRedis, [...suites, ...inlineSuites]);
 
     it('has a suite for every twin in the module', () => {
-        expect(suites.map((s) => s.label + 'Twin').sort()).toEqual(Object.keys(twins).sort());
+        const labels = [...suites, ...inlineSuites].map((s) => s.label + 'Twin').sort();
+        expect(labels).toEqual([...Object.keys(twins), ...Object.keys(inlineTwins)].sort());
     });
 });
