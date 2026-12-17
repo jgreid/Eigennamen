@@ -1,11 +1,11 @@
 /**
  * Script text → twin. The emulated client's `eval` looks scripts up by their
  * exact text, the same strings the services pass to node-redis. (In the Worker
- * build, scripts/index.ts is swapped for a module that inlines the .lua files,
+ * build, cloudflare/inlineLua.mjs rewrites scripts/index.ts to inline the .lua files,
  * since a Worker has no filesystem; the texts are identical.)
  */
 import * as scripts from '../../scripts';
-import { DEQUEUE_CLEANUPS_SCRIPT, TRIM_CLEANUPS_SCRIPT } from '../../services/player/cleanup';
+import { DEQUEUE_CLEANUPS_SCRIPT, TRIM_CLEANUPS_SCRIPT } from '../../scripts/inline';
 import type { LuaTwin } from './types';
 
 import { endTurnTwin, revealCardTwin, submitClueTwin } from './gameTwins';

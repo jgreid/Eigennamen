@@ -13,7 +13,7 @@ import { connectRedis, disconnectRedis, getRedis } from '../../config/redis';
 import * as scripts from '../../scripts';
 import * as twins from '../../redisEmulator/twins/smallTwins';
 import * as inlineTwins from '../../redisEmulator/twins/inlineTwins';
-import { DEQUEUE_CLEANUPS_SCRIPT, TRIM_CLEANUPS_SCRIPT } from '../../services/player/cleanup';
+import { DEQUEUE_CLEANUPS_SCRIPT, TRIM_CLEANUPS_SCRIPT } from '../../scripts/inline';
 import { describeTwinCases } from '../helpers/twinParity';
 
 const CONNECT_TIMEOUT_MS = 20000;

@@ -1,10 +1,13 @@
 // Bundles the Worker with esbuild before wrangler deploys it (wrangler.toml
-// [build]). The one thing wrangler's own bundler can't do: server code imports
+// [build]). Two things wrangler's own bundler can't do: server code imports
 // `../utils/logger` (winston, fs, CommonJS exports), which this swaps for
-// src/shims/logger.ts. Node built-ins stay external; `nodejs_compat` provides them.
+// src/shims/logger.ts; and scripts/index.ts reads the Lua files from disk, which
+// inlineLua.mjs turns into string literals. Node built-ins stay external;
+// `nodejs_compat` provides them.
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { inlineLuaEsbuild } from './inlineLua.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const shim = path.join(here, 'src/shims/logger.ts');
@@ -26,7 +29,7 @@ await build({
     mainFields: ['module', 'main'],
     conditions: ['workerd', 'worker', 'import'],
     external: ['node:*', 'crypto', 'fs', 'path', 'async_hooks', 'util', 'events', 'buffer', 'stream', 'os', 'url'],
-    plugins: [loggerShim],
+    plugins: [loggerShim, inlineLuaEsbuild],
     sourcemap: true,
     logLevel: 'warning',
 });

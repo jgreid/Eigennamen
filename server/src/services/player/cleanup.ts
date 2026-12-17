@@ -11,6 +11,7 @@ import { getPlayer, updatePlayer, getSocketId, getPlayersInRoom } from '../playe
 import { invalidateRoomReconnectToken, cleanupOrphanedReconnectionTokens } from './reconnection';
 import { setGauge, METRIC_NAMES } from '../../utils/metrics';
 import { withLock } from '../../utils/distributedLock';
+import { DEQUEUE_CLEANUPS_SCRIPT, TRIM_CLEANUPS_SCRIPT } from '../../scripts/inline';
 
 // Backpressure: when the cleanup queue exceeds this threshold,
 // additional sweep passes are run to prevent unbounded growth.
@@ -161,24 +162,6 @@ export async function handleDisconnect(sessionId: string, expectedSocketId?: str
 
     return player;
 }
-
-/**
- * Atomically dequeue entries due for cleanup (ZRANGEBYSCORE + ZREM), so multiple
- * instances never process the same entry: each is removed before it is returned.
- * KEYS[1] schedule zset · ARGV: max score (now ms), limit. Exported so the
- * Cloudflare Redis emulator can run its TypeScript twin (redisEmulator/twins).
- */
-export const DEQUEUE_CLEANUPS_SCRIPT = `
-            local entries = redis.call('ZRANGEBYSCORE', KEYS[1], 0, ARGV[1], 'LIMIT', 0, tonumber(ARGV[2]))
-            if #entries == 0 then return {} end
-            for _, entry in ipairs(entries) do
-                redis.call('ZREM', KEYS[1], entry)
-            end
-            return entries
-        `;
-
-/** Trim schedule entries scored at or below ARGV[1]. KEYS[1] schedule zset. */
-export const TRIM_CLEANUPS_SCRIPT = "return redis.call('ZREMRANGEBYSCORE', KEYS[1], 0, ARGV[1])";
 
 /**
  * Process scheduled player cleanups
