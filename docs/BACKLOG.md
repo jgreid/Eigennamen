@@ -113,8 +113,8 @@ items are moot: each room lives on one Durable Object, so nothing coordinates ac
 
 | Id | Phase | Item | Status |
 | -- | ----- | ---- | ------ |
-| R91 | 1 | `cloudflare/` Worker: static UI with the Express security headers, `/health` version + commit, CI dry-run job, gated `deploy-cloudflare.yml` (main → staging) | done (this PR) |
-| R92 | 2 | Room Durable Object: create/join/roles/clue/reveal/endTurn/forfeit/chat in TypeScript over SQLite; seeded parity tests against the Lua path | open |
+| R91 | 1 | `cloudflare/` Worker: static UI with the Express security headers, `/health` version + commit, CI dry-run job, gated `deploy-cloudflare.yml` (main → staging) | done (#660) |
+| R92 | 2 | Room Durable Object: create/join/roles/clue/reveal/endTurn/forfeit/chat in TypeScript over SQLite; seeded parity tests against the Lua path | in progress: the pure game ops (`services/game/gameOps.ts`, twins of revealCard/submitClue/endTurn.lua) with real-Redis move-by-move parity (`integration/gameOpsParity.test.ts`) are done; the room object itself is next |
 | R93 | 3 | Turn timers and room expiry as alarms; reconnect tokens, seat conflicts (R4), host repair, spectator approval | open |
 | R94 | 4 | WebSocket client transport with the Socket.io client's interface, chosen at build; Playwright suite against `wrangler dev` | open |
 | R95 | 5 | Bots in the room object; LLM advice via `fetch`; embeddings in a Cloudflare Container with table fallback; `bots:parity` | open |
