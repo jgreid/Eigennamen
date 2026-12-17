@@ -42,6 +42,7 @@ import {
     t,
     translatePage,
     getLocalizedWordList,
+    onLanguageApplied,
 } from '../../frontend/i18n';
 import { state } from '../../frontend/state';
 
@@ -401,6 +402,37 @@ describe('i18n module', () => {
             await initI18n();
             expect(getLanguage()).toBe('en');
             getItemSpy.mockRestore();
+        });
+    });
+
+    describe('onLanguageApplied', () => {
+        test('runs listeners once the new language is applied, after the page is translated', async () => {
+            document.body.innerHTML = '<span data-i18n="game.teamsTurn"></span>';
+            const seen: Array<[string, string]> = [];
+            const off = onLanguageApplied(() => {
+                seen.push([getLanguage(), document.documentElement.lang]);
+            });
+            await setLanguage('fr', false);
+            await setLanguage('de', false);
+            expect(seen).toEqual([
+                ['fr', 'fr'],
+                ['de', 'de'],
+            ]);
+            off();
+            await setLanguage('en', false);
+            expect(seen).toHaveLength(2);
+        });
+
+        test('a throwing listener does not stop the others', async () => {
+            const calls: string[] = [];
+            const offA = onLanguageApplied(() => {
+                throw new Error('boom');
+            });
+            const offB = onLanguageApplied(() => calls.push('b'));
+            await setLanguage('es', false);
+            expect(calls).toEqual(['b']);
+            offA();
+            offB();
         });
     });
 });

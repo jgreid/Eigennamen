@@ -15,6 +15,8 @@ import {
     revealCard,
     abandonAndNewGame,
     forfeitAndNewGame,
+    updateScoreboard,
+    updateTurnIndicator,
 } from './game.js';
 import {
     updateRoleBanner,
@@ -66,7 +68,7 @@ import {
     deleteSavedList,
     saveCurrentAsList,
 } from './settings.js';
-import { initI18n, setLanguage } from './i18n.js';
+import { initI18n, onLanguageApplied, setLanguage } from './i18n.js';
 import { initColorBlindMode, initKeyboardShortcuts } from './accessibility.js';
 import {
     shouldShowSetupScreen,
@@ -451,6 +453,15 @@ async function init(): Promise<void> {
         initSettingsListeners();
         loadLocalSettings();
         await tryLoadWordlistFile();
+        // A click on Local/Host/Join can start a game while the locale is still
+        // loading (see the hasSessionStarted() note below), rendering the turn
+        // indicator and scoreboard with raw keys; refresh them once translations
+        // land, and on every later language switch.
+        onLanguageApplied(() => {
+            if (!hasSessionStarted()) return;
+            updateScoreboard();
+            updateTurnIndicator();
+        });
         // Initialize i18n before loading game so t() calls in UI rendering work
         await initI18n();
         // Initialize setup screen listeners

@@ -31,3 +31,4 @@ server/src/bots/data/semantic-maps/*
 
 # Wrangler local state and dry-run bundles
 cloudflare/.wrangler/
+cloudflare/dist/

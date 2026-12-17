@@ -1,4 +1,5 @@
 // @ts-check
+const { expect } = require('@playwright/test');
 
 /**
  * E2E Test Helpers
@@ -159,6 +160,10 @@ async function goToGame(page) {
 
     // Wait for game board to be visible
     await page.locator(sel.board).waitFor({ state: 'visible', timeout: 5000 });
+    // ...and for the locale strings: until /locales/<lang>.json has loaded the turn
+    // indicator shows its raw key (game.teamsTurn), so a spec that reads it at once
+    // would see neither "Red" nor "Blue" and pick the wrong team.
+    await expect(page.locator(sel.turnIndicator)).not.toContainText('game.', { timeout: 5000 });
 }
 
 /**

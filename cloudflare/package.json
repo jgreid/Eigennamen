@@ -7,11 +7,13 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
+    "dev:multiplayer": "wrangler dev --var MULTIPLAYER:true",
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
-    "test": "node --test 'test/**/*.test.ts'",
+    "test": "vitest run",
     "dry-run": "wrangler deploy --dry-run --env= --outdir .wrangler/dry-prod && wrangler deploy --dry-run --env staging --outdir .wrangler/dry-staging",
-    "tail": "wrangler tail"
+    "tail": "wrangler tail",
+    "build": "node build.mjs"
   },
   "engines": {
     "node": ">=22.18.0"
@@ -19,7 +21,9 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261216.1",
     "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
     "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
     "wrangler": "^4.175.0"
   }
 }

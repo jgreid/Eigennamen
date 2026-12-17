@@ -465,7 +465,19 @@ function assertRedisClientShape(client: RedisClientType): void {
     }
 }
 
+/**
+ * A client supplied by an embedding host instead of a connection: the Cloudflare
+ * GameServer Durable Object passes its Redis emulator (redisEmulator/client.ts).
+ * Takes precedence over connectRedis(); pass null to clear.
+ */
+let injectedClient: RedisClient | null = null;
+
+export function useRedisClient(client: RedisClient | null): void {
+    injectedClient = client;
+}
+
 export function getRedis(): RedisClient {
+    if (injectedClient) return injectedClient;
     if (!redisClient) {
         throw new ServerError('Redis not initialized. Call connectRedis() first.');
     }

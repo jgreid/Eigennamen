@@ -763,9 +763,17 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-          cache-dependency-path: cloudflare/package-lock.json
+          cache-dependency-path: |
+            cloudflare/package-lock.json
+            server/package-lock.json
 
       - run: npm ci --no-audit --no-fund
+
+      # The Worker bundles shared server code (game rules, validators), so the
+      # server's own dependencies (zod, and winston's types) must be present.
+      - name: Server dependencies
+        working-directory: server
+        run: npm ci --no-audit --no-fund --ignore-scripts
 
       - name: Typecheck
         run: npm run typecheck

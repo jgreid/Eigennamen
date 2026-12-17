@@ -114,10 +114,18 @@ const socketFns = {
  * Initialize Socket.io with the HTTP server
  */
 function initializeSocket(server: HttpServer, expressApp?: ExpressAppWithSockets): SocketIOServer {
-    app = expressApp || null;
-
     // Create and configure the Socket.io server
-    const socketServer = createSocketServer(server);
+    return setupSocketServer(createSocketServer(server), expressApp);
+}
+
+/**
+ * Install the middleware, connection handling and background tasks on a Socket.io
+ * server. initializeSocket() calls this for the Node server; the Cloudflare
+ * GameServer Durable Object calls it with a server bound to its own engine.
+ */
+function setupSocketServer(socketServer: SocketIOServer, expressApp?: ExpressAppWithSockets): SocketIOServer {
+    app = expressApp || null;
+    shuttingDown = false;
     io = socketServer;
 
     // Connection limits middleware - check before authentication
@@ -263,6 +271,7 @@ async function cleanupSocketModule(): Promise<void> {
 
 export {
     initializeSocket,
+    setupSocketServer,
     getIO,
     emitToRoom,
     emitToPlayer,

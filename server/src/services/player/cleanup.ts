@@ -11,6 +11,7 @@ import { getPlayer, updatePlayer, getSocketId, getPlayersInRoom } from '../playe
 import { invalidateRoomReconnectToken, cleanupOrphanedReconnectionTokens } from './reconnection';
 import { setGauge, METRIC_NAMES } from '../../utils/metrics';
 import { withLock } from '../../utils/distributedLock';
+import { DEQUEUE_CLEANUPS_SCRIPT, TRIM_CLEANUPS_SCRIPT } from '../../scripts/inline';
 
 // Backpressure: when the cleanup queue exceeds this threshold,
 // additional sweep passes are run to prevent unbounded growth.
@@ -171,19 +172,8 @@ export async function processScheduledCleanups(limit: number = 50): Promise<numb
     const now = Date.now();
 
     try {
-        // Atomically dequeue entries due for cleanup using ZRANGEBYSCORE + ZREM.
-        // This Lua script ensures that multiple instances don't process the same
-        // entries — each entry is removed before being returned.
-        const dequeueScript = `
-            local entries = redis.call('ZRANGEBYSCORE', KEYS[1], 0, ARGV[1], 'LIMIT', 0, tonumber(ARGV[2]))
-            if #entries == 0 then return {} end
-            for _, entry in ipairs(entries) do
-                redis.call('ZREM', KEYS[1], entry)
-            end
-            return entries
-        `;
         const toCleanup = (await withTimeout(
-            redis.eval(dequeueScript, {
+            redis.eval(DEQUEUE_CLEANUPS_SCRIPT, {
                 keys: ['scheduled:player:cleanup'],
                 arguments: [now.toString(), limit.toString()],
             }),
@@ -201,7 +191,7 @@ export async function processScheduledCleanups(limit: number = 50): Promise<numb
         try {
             const oneDayAgo = now - 24 * 60 * 60 * 1000;
             await withTimeout(
-                redis.eval("return redis.call('ZREMRANGEBYSCORE', KEYS[1], 0, ARGV[1])", {
+                redis.eval(TRIM_CLEANUPS_SCRIPT, {
                     keys: ['scheduled:player:cleanup'],
                     arguments: [oneDayAgo.toString()],
                 }),

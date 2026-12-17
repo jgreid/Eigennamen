@@ -108,18 +108,20 @@ is done. The remaining items are in the other docs.
 
 Move hosting from Fly.io + Upstash Redis to Cloudflare Workers + Durable Objects, the
 stack Trystero uses. Plan and rationale: [CLOUDFLARE_MIGRATION.md](CLOUDFLARE_MIGRATION.md).
-The Fly app serves players until R97 (cutover). Once the room object lands, the section 5
-items are moot: each room lives on one Durable Object, so nothing coordinates across machines.
+The Fly app serves players until R97 (cutover). Stage A runs the existing server in one
+Durable Object through adapters (Redis emulator, Socket.io endpoint); stage B (R98)
+splits rooms into their own objects, which also makes the section 5 items moot.
 
 | Id | Phase | Item | Status |
 | -- | ----- | ---- | ------ |
-| R91 | 1 | `cloudflare/` Worker: static UI with the Express security headers, `/health` version + commit, CI dry-run job, gated `deploy-cloudflare.yml` (main → staging) | done (this PR) |
-| R92 | 2 | Room Durable Object: create/join/roles/clue/reveal/endTurn/forfeit/chat in TypeScript over SQLite; seeded parity tests against the Lua path | open |
-| R93 | 3 | Turn timers and room expiry as alarms; reconnect tokens, seat conflicts (R4), host repair, spectator approval | open |
-| R94 | 4 | WebSocket client transport with the Socket.io client's interface, chosen at build; Playwright suite against `wrangler dev` | open |
-| R95 | 5 | Bots in the room object; LLM advice via `fetch`; embeddings in a Cloudflare Container with table fallback; `bots:parity` | open |
-| R96 | 6 | D1 history and replays, admin routes, room registry object, rate limits | open |
+| R91 | 1 | `cloudflare/` Worker: static UI with the Express security headers, `/health` version + commit, CI dry-run job, gated `deploy-cloudflare.yml` (main → staging) | done (#660) |
+| R92 | 2 | TypeScript twin of every Lua script (`redisEmulator/twins/`), each matched against real Redis branch by branch; Worker bundles shared server code | done (#664) |
+| R93 | 3 | Redis emulator for the Durable Object: keyspace, node-redis facade (`eval` via twins, WATCH/MULTI, SCAN), write-through to DO storage, Lua inlined in the Worker build; services differential test vs real Redis | done (#664) |
+| R94 | 4 | Socket.io (engine.io v4) wire protocol on a Durable Object WebSocket, so the browser client is unchanged; Playwright suite against `wrangler dev` | done (#664): `edgeSocket/engine.ts`; 166/177 specs pass on `wrangler dev`, the rest need R95's REST routes |
+| R95 | 5 | `GameServer` Durable Object running the socket handlers, services, timers (alarm re-arm) and bots; REST routes in the Worker | in progress: the object runs the handlers, services and bots (association table) with write-through storage (#664); left: REST/admin/CORS routes, waking the object for a due turn timer after eviction, the express-rate-limit module-scope warning |
+| R96 | 6 | Embeddings in a Cloudflare Container with table fallback; LLM advice via `fetch`; history/replays/admin on the emulator | open |
 | R97 | 7 | Staging soak, production on a `v*` tag, domain switch, then remove Fly, Upstash and Fly-only code and docs (needs Jeff's go-ahead) | open |
+| R98 | 8 | Split into one Durable Object per room; retire the emulator layer piece by piece | open |
 
 ## 6. Product ideas
 

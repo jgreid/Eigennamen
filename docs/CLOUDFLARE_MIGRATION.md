@@ -5,25 +5,47 @@ the stack Trystero uses, so all of the owner's projects run on one platform. The
 keeps serving players until cutover (backlog R97). Open phases are tracked in
 [BACKLOG.md §5a](BACKLOG.md) (R91–R97).
 
+## Approach: lift and shift, then split
+
+**Stage A (phases 2–7): run the existing server unchanged in one Durable Object.** A
+`GameServer` Durable Object hosts today's handlers and services through three adapters,
+so game rules are not rewritten and every existing test keeps guarding them:
+
+1. **Redis emulator** (`server/src/redisEmulator/`): an in-memory keyspace
+   (`store.ts`) behind the node-redis surface the services use (`client.ts`,
+   `types/redis.ts`). `eval` runs a TypeScript twin of each Lua script
+   (`twins/`, looked up by script text in `twins/registry.ts`). Writes go through to
+   Durable Object storage after each event (`persistence.ts`); the output gate holds
+   replies until they are durable. Parity is tested against real Redis:
+   `integration/redisEmulatorStore.test.ts` (commands), `integration/luaTwins*.test.ts`
+   (every script, every branch) and `integration/emulatedServices.test.ts` (a whole room
+   lifecycle through the real services on both backends, compared step by step).
+2. **Socket.io endpoint** (phase 4): the engine.io v4 / Socket.io wire protocol over a
+   Durable Object WebSocket, with rooms, acks and broadcasts, so the browser client
+   doesn't change.
+3. **Process shims**: timers on alarms, the logger shim, Lua files inlined at build
+   (`cloudflare/bundleHelpers.mjs`), Node built-ins via `nodejs_compat`.
+
+**Stage B (phase 8, after cutover): one Durable Object per room.** Once production runs
+on Cloudflare, rooms move into their own objects and the emulator layer is retired
+piece by piece.
+
 ## Target architecture
 
 - **Worker** (`cloudflare/src/index.ts`): serves `server/public/` as static assets with
   the same security headers the Express app sets, answers `/health` with the build
-  identity, serves the REST routes, and hands each WebSocket to its room's Durable Object.
-- **Room Durable Object** (phase 2): one per room code, SQLite storage. It owns the room,
-  players, game, chat and bots. A Durable Object handles one event at a time, so every game
-  op is atomic in plain TypeScript: the Lua scripts, `withLock` and lock budgets go away.
-- **Alarms** (phase 3): turn timers and room expiry. They persist across deploys, which
-  retires the R84 re-arm path.
-- **Transport** (phase 4): native WebSocket with the Hibernation API. Events keep their
-  `domain:action` names inside a small JSON envelope with acks; the client keeps the
-  Socket.io client's interface so the frontend handlers don't change.
-- **Bots** (phase 5): strategies, personas and the association table run in the room
-  object. Claude advice calls the Anthropic API with `fetch` (`ANTHROPIC_API_KEY` is a
-  Worker secret). Word embeddings (about 2 GB of vectors, far over a Worker's 128 MB) run
-  in a Cloudflare Container; bots fall back to the association table when it is cold or down.
-- **History, replays, admin** (phase 6): a D1 database, plus a small registry object that
-  lists live rooms for the admin dashboard.
+  identity, serves the REST routes, and hands each WebSocket to the GameServer object.
+- **GameServer Durable Object** (phase 5): the existing socket handlers and services on
+  the emulator. A Durable Object handles one event at a time, but async handlers
+  interleave at their awaits, so `withLock` and WATCH/MULTI keep working as on Redis.
+- **Timers** (phase 5): turn timers keep their in-process timeouts while the object is
+  awake, and an alarm re-arms them (the R84 path) after it is evicted.
+- **Bots and embeddings** (phases 5–6): strategies, personas and the association table
+  run in the object. Claude advice calls the Anthropic API with `fetch`
+  (`ANTHROPIC_API_KEY` is a Worker secret). Word embeddings (about 2 GB of vectors, far
+  over a Worker's 128 MB) run in a Cloudflare Container; bots fall back to the
+  association table when it is cold or down.
+- **History, replays, admin** (phase 6): stay on the emulator keyspace first; D1 later.
 
 ## Deploys
 
@@ -68,6 +90,7 @@ curl -s https://eigennamen-staging.<account>.workers.dev/health
 cd cloudflare
 npm install
 npm run dev          # wrangler dev on http://127.0.0.1:8787 (standalone mode works)
+npm run dev:multiplayer   # same, with /socket.io/ routed to the GameServer object
 npm test             # Worker unit tests
 npm run typecheck
 npm run dry-run      # bundle both environments without credentials
@@ -76,3 +99,14 @@ npx wrangler tail --env staging   # live logs from staging
 
 Rebuild the UI bundle first (`cd server && npm run build`) when frontend source changed,
 because the Worker serves the committed `server/public/` as is.
+
+To run the browser suite against the Worker, start `wrangler dev` on port 3000 with
+multiplayer on and the E2E per-IP limits raised (wrangler `--var`s reach
+`process.env`), then run Playwright with its own server disabled:
+
+```sh
+npx wrangler dev --port 3000 --var MULTIPLAYER:true --var SOCKET_IP_RATE_LIMIT_MULTIPLIER:50 \
+  --var GLOBAL_IP_RATE_LIMIT_MAX:5000 --var MAX_CONNECTIONS_PER_IP:500
+```
+
+Restart `wrangler dev` after rebuilding the UI bundle; it keeps serving the old asset list.

@@ -1,5 +1,5 @@
 import type { Server as HttpServer } from 'http';
-import type { Server as SocketIOServer } from 'socket.io';
+import type { Server as SocketIOServer, ServerOptions } from 'socket.io';
 
 import { Server } from 'socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
@@ -7,6 +7,27 @@ import { getPubSubClients, isUsingMemoryMode } from '../config/redis';
 import logger from '../utils/logger';
 import { SOCKET } from '../config/constants';
 import { isProduction, parseCorsOrigins } from '../config/env';
+
+/**
+ * Transport-independent Socket.io options, shared by the Node server below and the
+ * Cloudflare GameServer Durable Object (which binds the server to edgeSocket/engine.ts).
+ */
+function socketServerOptions(): Partial<ServerOptions> {
+    return {
+        // Increase timeouts for better stability on Fly.io (from centralized constants)
+        pingTimeout: SOCKET.PING_TIMEOUT_MS,
+        pingInterval: SOCKET.PING_INTERVAL_MS,
+        // Limit max message size to prevent memory exhaustion
+        maxHttpBufferSize: SOCKET.MAX_HTTP_BUFFER_SIZE,
+        // Connection state recovery for reconnections
+        connectionStateRecovery: {
+            // Maximum duration a connection can be offline
+            maxDisconnectionDuration: SOCKET.MAX_DISCONNECTION_DURATION_MS,
+            // Skip middlewares on reconnection
+            skipMiddlewares: false,
+        },
+    };
+}
 
 /**
  * Create and configure the Socket.io server instance.
@@ -24,6 +45,7 @@ function createSocketServer(server: HttpServer): SocketIOServer {
     }
 
     const socketServer: SocketIOServer = new Server(server, {
+        ...socketServerOptions(),
         cors: {
             origin: corsOrigins,
             methods: ['GET', 'POST'],
@@ -34,18 +56,6 @@ function createSocketServer(server: HttpServer): SocketIOServer {
         transports: isProduction() ? ['websocket'] : ['polling', 'websocket'],
         // Allow upgrades in development
         allowUpgrades: !isProduction(),
-        // Increase timeouts for better stability on Fly.io (from centralized constants)
-        pingTimeout: SOCKET.PING_TIMEOUT_MS,
-        pingInterval: SOCKET.PING_INTERVAL_MS,
-        // Limit max message size to prevent memory exhaustion
-        maxHttpBufferSize: SOCKET.MAX_HTTP_BUFFER_SIZE,
-        // Connection state recovery for reconnections
-        connectionStateRecovery: {
-            // Maximum duration a connection can be offline
-            maxDisconnectionDuration: SOCKET.MAX_DISCONNECTION_DURATION_MS,
-            // Skip middlewares on reconnection
-            skipMiddlewares: false,
-        },
         // Only allow Engine.IO v4 protocol
         allowEIO3: false,
         // Enable per-message deflate compression for reduced bandwidth
@@ -91,4 +101,4 @@ function createSocketServer(server: HttpServer): SocketIOServer {
     return socketServer;
 }
 
-export { createSocketServer };
+export { createSocketServer, socketServerOptions };
