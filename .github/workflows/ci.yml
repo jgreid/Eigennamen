@@ -746,6 +746,38 @@ jobs:
           done
           exit $status
 
+  # ── Cloudflare Worker (migration: docs/CLOUDFLARE_MIGRATION.md) ───────
+  cloudflare:
+    name: Cloudflare Worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: cloudflare
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: cloudflare/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      # What deploy-cloudflare.yml ships, bundled without credentials, so a
+      # config or bundling break shows on the PR instead of at the deploy.
+      - name: Worker bundles for both environments (wrangler dry-run)
+        run: npm run dry-run
+
   ci-passed:
     name: CI Passed
     if: always()
@@ -756,7 +788,7 @@ jobs:
     # but does not gate merge. `e2e-smoke` — a small single-context slice that
     # doesn't hit that flaky class — IS a dependency, so real end-to-end
     # coverage still gates merges (docs/HARDENING_PLAN.md P1-9).
-    needs: [lint, typecheck, build, test, security, docker, e2e-smoke, docker-node-major]
+    needs: [lint, typecheck, build, test, security, docker, e2e-smoke, docker-node-major, cloudflare]
     runs-on: ubuntu-latest
     steps:
       - name: Check all jobs
@@ -769,6 +801,7 @@ jobs:
           echo "Docker: ${{ needs.docker.result }}"
           echo "E2E Smoke: ${{ needs.e2e-smoke.result }}"
           echo "Docker Node Major: ${{ needs.docker-node-major.result }}"
+          echo "Cloudflare Worker: ${{ needs.cloudflare.result }}"
 
           # Fail if any required (blocking) job failed
           if [ "${{ needs.lint.result }}" != "success" ] || \
@@ -778,7 +811,8 @@ jobs:
              [ "${{ needs.security.result }}" != "success" ] || \
              [ "${{ needs.docker.result }}" != "success" ] || \
              [ "${{ needs.e2e-smoke.result }}" != "success" ] || \
-             [ "${{ needs.docker-node-major.result }}" != "success" ]; then
+             [ "${{ needs.docker-node-major.result }}" != "success" ] || \
+             [ "${{ needs.cloudflare.result }}" != "success" ]; then
             echo "::error::One or more required CI jobs failed"
             exit 1
           fi

@@ -104,6 +104,23 @@ is done. The remaining items are in the other docs.
 | P2-3 | Redis-back the bot controller guard, `botRoomCache`, advisor de-dup and connection tracker | open |
 | P2-5 | Enforce the one-machine rule in `fly.toml` or `deploy.yml` | open |
 
+## 5a. Cloudflare migration (Jeff's decision, 2026-12-17)
+
+Move hosting from Fly.io + Upstash Redis to Cloudflare Workers + Durable Objects, the
+stack Trystero uses. Plan and rationale: [CLOUDFLARE_MIGRATION.md](CLOUDFLARE_MIGRATION.md).
+The Fly app serves players until R97 (cutover). Once the room object lands, the section 5
+items are moot: each room lives on one Durable Object, so nothing coordinates across machines.
+
+| Id | Phase | Item | Status |
+| -- | ----- | ---- | ------ |
+| R91 | 1 | `cloudflare/` Worker: static UI with the Express security headers, `/health` version + commit, CI dry-run job, gated `deploy-cloudflare.yml` (main → staging) | done (this PR) |
+| R92 | 2 | Room Durable Object: create/join/roles/clue/reveal/endTurn/forfeit/chat in TypeScript over SQLite; seeded parity tests against the Lua path | open |
+| R93 | 3 | Turn timers and room expiry as alarms; reconnect tokens, seat conflicts (R4), host repair, spectator approval | open |
+| R94 | 4 | WebSocket client transport with the Socket.io client's interface, chosen at build; Playwright suite against `wrangler dev` | open |
+| R95 | 5 | Bots in the room object; LLM advice via `fetch`; embeddings in a Cloudflare Container with table fallback; `bots:parity` | open |
+| R96 | 6 | D1 history and replays, admin routes, room registry object, rate limits | open |
+| R97 | 7 | Staging soak, production on a `v*` tag, domain switch, then remove Fly, Upstash and Fly-only code and docs (needs Jeff's go-ahead) | open |
+
 ## 6. Product ideas
 
 Prioritised in [REVIEW_2026-09.md §4.2](REVIEW_2026-09.md) and

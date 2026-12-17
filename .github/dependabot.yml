@@ -56,6 +56,25 @@ updates:
       - dependency-name: "redis"
         update-types: ["version-update:semver-major"]
 
+  # Cloudflare Worker tooling (wrangler, workers-types, TypeScript)
+  - package-ecosystem: "npm"
+    directory: "/cloudflare"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    labels:
+      - "dependencies"
+    commit-message:
+      prefix: "chore(dev-deps):"
+    groups:
+      cloudflare-tooling:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
   # GitHub Actions versions
   - package-ecosystem: "github-actions"
     directory: "/"

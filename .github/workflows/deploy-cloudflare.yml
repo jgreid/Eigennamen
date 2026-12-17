@@ -1,0 +1,126 @@
+name: Deploy (Cloudflare)
+
+# The Cloudflare Worker deployment (migration in progress: docs/CLOUDFLARE_MIGRATION.md).
+# The Fly.io deploy (deploy.yml) keeps serving players until cutover.
+#
+#   - CI green on main  → staging: `wrangler deploy --env staging` (eigennamen-staging)
+#   - manual dispatch   → staging or production, from main only
+#
+# Production moves to a `v*` tag at cutover (migration phase 7), as in Trystero.
+#
+# One-time setup (repository settings; nothing here is secret in the tree):
+#   Secrets      CLOUDFLARE_API_TOKEN   (Workers Scripts:Edit, Account Settings:Read;
+#                                        later phases add D1:Edit and Containers)
+#                CLOUDFLARE_ACCOUNT_ID
+#   Variables    DEPLOY_ENABLED = true  (the gate: until it is set, every run
+#                                        of this workflow skips instead of failing)
+#   Environments `staging` and `production`, each with the variable
+#                WORKER_URL             (that environment's Worker, e.g.
+#                                        https://eigennamen-staging.<account>.workers.dev),
+#                                        used by the post-deploy health check
+# docs/CLOUDFLARE_MIGRATION.md "First deploy" has the full recipe.
+
+on:
+  workflow_run:
+    workflows: ['CI']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Environment to deploy
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+
+concurrency:
+  # One deploy per environment at a time; never cancel one half-way.
+  group: deploy-cloudflare-${{ github.event_name == 'workflow_dispatch' && inputs.target || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy Worker
+    # Only a green CI run on main, or a manual dispatch run FROM main (B11),
+    # and only once the repository has opted in with DEPLOY_ENABLED.
+    if: >
+      vars.DEPLOY_ENABLED == 'true' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'staging' }}
+    env:
+      TARGET: ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'staging' }}
+      # Deploy exactly the commit CI validated (falls back to github.sha for dispatch).
+      DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: 'false'
+    defaults:
+      run:
+        working-directory: cloudflare
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cloudflare/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Check the configuration
+        env:
+          WORKER_URL: ${{ vars.WORKER_URL }}
+        run: |
+          missing=""
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || missing="$missing CLOUDFLARE_API_TOKEN"
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          [ -n "$WORKER_URL" ] || missing="$missing WORKER_URL"
+          if [ -n "$missing" ]; then
+            echo "::error::Cloudflare deploy to $TARGET is missing:$missing (see the header of deploy-cloudflare.yml)"
+            exit 1
+          fi
+
+      - name: Typecheck and test
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Deploy the Worker
+        run: |
+          # `--env=` is the top-level (production) Worker, said explicitly.
+          if [ "$TARGET" = production ]; then env_flag='--env='; else env_flag='--env staging'; fi
+          version=$(node -p "require('../server/package.json').version")
+          npx wrangler deploy $env_flag \
+            --var "APP_VERSION:$version" \
+            --var "GIT_SHA:${DEPLOY_SHA::7}"
+          {
+            echo "## Cloudflare deploy"
+            echo ""
+            echo "- **Environment**: $TARGET"
+            echo "- **Version**: $version"
+            echo "- **Commit**: ${DEPLOY_SHA::7}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Smoke-check the deployed Worker
+        env:
+          WORKER_URL: ${{ vars.WORKER_URL }}
+        run: |
+          want="${DEPLOY_SHA::7}"
+          for i in 1 2 3 4 5 6; do
+            body=$(curl -fsS "${WORKER_URL%/}/health" || true)
+            echo "$body"
+            if echo "$body" | grep -q "\"sha\":\"$want\""; then exit 0; fi
+            sleep $((i * 3))
+          done
+          echo "::error::${WORKER_URL%/}/health did not report commit $want after the deploy"
+          exit 1
