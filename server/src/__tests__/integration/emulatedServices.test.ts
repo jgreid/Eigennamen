@@ -12,6 +12,7 @@ process.env['REDIS_URL'] = 'memory';
 import type { RedisClient } from '../../types/redis';
 
 import { EmulatedRedisClient } from '../../redisEmulator/client';
+import { flushStore, loadStore } from '../../redisEmulator/persistence';
 import { dumpEmu, dumpReal, keyspaceCanon } from '../helpers/twinParity';
 
 const mockBackend: { client: RedisClient | null } = { client: null };
@@ -173,6 +174,20 @@ describe('services run identically on the Redis emulator and on real Redis', () 
         timerService.cleanupAllTimers();
         const emuKeys = keyspaceCanon(dumpEmu(emulator.store, '*'));
         mockBackend.client = null;
+
+        // The Durable Object's write-through storage round-trips the whole keyspace.
+        const saved = new Map<string, unknown>();
+        await flushStore(emulator.store, {
+            list: () => Promise.resolve(new Map()),
+            put: (entries) => Promise.resolve(void Object.entries(entries).forEach(([k, v]) => saved.set(k, v))),
+            delete: (keys) => Promise.resolve(keys.filter((k) => saved.delete(k)).length),
+        });
+        const reloaded = await loadStore({
+            list: <T>() => Promise.resolve(new Map(JSON.parse(JSON.stringify([...saved])) as Array<[string, T]>)),
+            put: () => Promise.resolve(),
+            delete: () => Promise.resolve(0),
+        });
+        expect(keyspaceCanon(dumpEmu(reloaded, '*'))).toEqual(emuKeys);
 
         // Sanity: the scenario exercised the interesting paths on real Redis.
         if (process.env['EMU_TRACE'])

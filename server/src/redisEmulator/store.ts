@@ -38,9 +38,16 @@ export interface ZMember {
     score: number;
 }
 
+/** One key in serialisable form (snapshot entries and write-through records). */
+export interface StoredEntry {
+    t: Entry['type'];
+    v: unknown;
+    e: number | null;
+}
+
 export interface StoreSnapshot {
     v: 1;
-    entries: Array<[string, { t: Entry['type']; v: unknown; e: number | null }]>;
+    entries: Array<[string, StoredEntry]>;
 }
 
 /** Glob match for SCAN MATCH (supports * ? and [...], as Redis does). */
@@ -76,6 +83,8 @@ function rangeBounds(len: number, start: number, stop: number): [number, number]
 
 export class MemoryRedisStore {
     private readonly data = new Map<string, Entry>();
+    /** Keys written, deleted or expired since the last takeChanges(). */
+    private readonly dirty = new Set<string>();
 
     constructor(private readonly now: () => number = () => Date.now()) {}
 
@@ -86,6 +95,7 @@ export class MemoryRedisStore {
         if (!entry) return undefined;
         if (entry.expiresAt !== null && entry.expiresAt <= this.now()) {
             this.data.delete(key);
+            this.dirty.add(key);
             return undefined;
         }
         return entry;
@@ -104,6 +114,12 @@ export class MemoryRedisStore {
         if (size === 0) this.data.delete(key);
     }
 
+    /** Return the entry for in-place mutation, recording the key as changed. */
+    private touch<T extends Entry>(key: string, entry: T): T {
+        this.dirty.add(key);
+        return entry;
+    }
+
     // ── keys ─────────────────────────────────────────────────────────────
 
     exists(...keys: string[]): number {
@@ -115,6 +131,7 @@ export class MemoryRedisStore {
         for (const k of keys) {
             if (this.live(k)) {
                 this.data.delete(k);
+                this.dirty.add(k);
                 n++;
             }
         }
@@ -124,6 +141,7 @@ export class MemoryRedisStore {
     expire(key: string, seconds: number): number {
         const entry = this.live(key);
         if (!entry) return 0;
+        this.dirty.add(key);
         if (seconds <= 0) {
             this.data.delete(key);
             return 1;
@@ -135,6 +153,7 @@ export class MemoryRedisStore {
     pexpire(key: string, ms: number): number {
         const entry = this.live(key);
         if (!entry) return 0;
+        this.dirty.add(key);
         if (ms <= 0) {
             this.data.delete(key);
             return 1;
@@ -194,6 +213,7 @@ export class MemoryRedisStore {
         else if (opts.PX !== undefined) expiresAt = this.now() + Math.floor(opts.PX);
         else if (opts.KEEPTTL && existing) expiresAt = existing.expiresAt;
         this.data.set(key, { type: 'string', value: String(value), expiresAt });
+        this.dirty.add(key);
         return 'OK';
     }
 
@@ -213,6 +233,7 @@ export class MemoryRedisStore {
         const current = entry ? Number(entry.value) : 0;
         if (!Number.isInteger(current)) throw new Error('ERR value is not an integer or out of range');
         const next = current + by;
+        this.dirty.add(key);
         if (entry) entry.value = String(next);
         else this.data.set(key, { type: 'string', value: String(next), expiresAt: null });
         return next;
@@ -230,6 +251,7 @@ export class MemoryRedisStore {
             entry = { type: 'set', value: new Set(), expiresAt: null };
             this.data.set(key, entry);
         }
+        this.touch(key, entry);
         let added = 0;
         for (const m of members) {
             if (!entry.value.has(m)) {
@@ -245,6 +267,7 @@ export class MemoryRedisStore {
         if (!entry) return 0;
         let removed = 0;
         for (const m of members) if (entry.value.delete(m)) removed++;
+        if (removed) this.touch(key, entry);
         this.dropIfEmpty(key, entry);
         return removed;
     }
@@ -277,6 +300,7 @@ export class MemoryRedisStore {
             entry = { type: 'zset', value: new Map(), expiresAt: null };
             this.data.set(key, entry);
         }
+        this.touch(key, entry);
         let added = 0;
         for (const { value, score } of members) {
             if (!entry.value.has(value)) added++;
@@ -290,6 +314,7 @@ export class MemoryRedisStore {
         if (!entry) return 0;
         let removed = 0;
         for (const m of members) if (entry.value.delete(m)) removed++;
+        if (removed) this.touch(key, entry);
         this.dropIfEmpty(key, entry);
         return removed;
     }
@@ -334,6 +359,7 @@ export class MemoryRedisStore {
             entry = { type: 'list', value: [], expiresAt: null };
             this.data.set(key, entry);
         }
+        this.touch(key, entry);
         for (const v of values) entry.value.unshift(v);
         return entry.value.length;
     }
@@ -348,6 +374,7 @@ export class MemoryRedisStore {
         const entry = this.typed(key, 'list');
         if (!entry) return 'OK';
         const b = rangeBounds(entry.value.length, start, stop);
+        this.touch(key, entry);
         entry.value = b ? entry.value.slice(b[0], b[1] + 1) : [];
         this.dropIfEmpty(key, entry);
         return 'OK';
@@ -359,32 +386,42 @@ export class MemoryRedisStore {
 
     // ── persistence ──────────────────────────────────────────────────────
 
+    private serialise(e: Entry): StoredEntry {
+        const v = e.type === 'string' ? e.value : [...e.value];
+        return { t: e.type, v, e: e.expiresAt };
+    }
+
     /** Every live key, serialisable, for Durable Object storage. */
     snapshot(): StoreSnapshot {
         const entries: StoreSnapshot['entries'] = [];
-        for (const key of this.keys('*')) {
-            const e = this.data.get(key) as Entry;
-            const v =
-                e.type === 'string'
-                    ? e.value
-                    : e.type === 'list'
-                      ? [...e.value]
-                      : e.type === 'set'
-                        ? [...e.value]
-                        : [...e.value];
-            entries.push([key, { t: e.type, v, e: e.expiresAt }]);
-        }
+        for (const key of this.keys('*')) entries.push([key, this.serialise(this.data.get(key) as Entry)]);
         return { v: 1, entries };
     }
 
+    /** Replace the keyspace with a snapshot (or stored entries); clears pending changes. */
     restore(snap: StoreSnapshot): void {
         this.data.clear();
+        this.dirty.clear();
         for (const [key, { t, v, e }] of snap.entries) {
             if (t === 'string') this.data.set(key, { type: 'string', value: v as string, expiresAt: e });
             else if (t === 'list') this.data.set(key, { type: 'list', value: [...(v as string[])], expiresAt: e });
             else if (t === 'set') this.data.set(key, { type: 'set', value: new Set(v as string[]), expiresAt: e });
             else this.data.set(key, { type: 'zset', value: new Map(v as Array<[string, number]>), expiresAt: e });
         }
+    }
+
+    /**
+     * Keys changed since the last call, with their current entry (null = gone),
+     * for write-through to Durable Object storage. Clears the change set.
+     */
+    takeChanges(): Array<[string, StoredEntry | null]> {
+        const out: Array<[string, StoredEntry | null]> = [];
+        for (const key of this.dirty) {
+            const entry = this.data.get(key);
+            out.push([key, entry ? this.serialise(entry) : null]);
+        }
+        this.dirty.clear();
+        return out;
     }
 
     /** Remove every expired key now (the Durable Object calls this from an alarm). */
@@ -394,6 +431,7 @@ export class MemoryRedisStore {
             const entry = this.data.get(key) as Entry;
             if (entry.expiresAt !== null && entry.expiresAt <= this.now()) {
                 this.data.delete(key);
+                this.dirty.add(key);
                 n++;
             }
         }
