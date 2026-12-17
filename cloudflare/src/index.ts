@@ -11,7 +11,9 @@
  * standalone mode (game state in the URL) is fully playable.
  */
 
-import { securityHeaders } from './headers.ts';
+import { cacheControlFor, securityHeaders } from './headers.ts';
+
+export { GameServer } from './gameServer.ts';
 import { healthBody, isHealthPath } from './health.ts';
 
 export interface Env {
@@ -23,7 +25,14 @@ export interface Env {
     GIT_SHA?: string;
     /** `staging` or `production` (wrangler.toml [vars]). */
     ENVIRONMENT?: string;
+    /** The GameServer Durable Object (src/gameServer.ts). */
+    GAME_SERVER?: DurableObjectNamespace;
+    /** "true" routes /socket.io/ to GAME_SERVER; until then multiplayer answers 503. */
+    MULTIPLAYER?: string;
 }
+
+/** All rooms share one GameServer object in stage A. */
+const GAME_SERVER_NAME = 'global';
 
 /** Paths the Fly server answers that this Worker does not serve yet. */
 export function isMultiplayerPath(pathname: string): boolean {
@@ -40,9 +49,11 @@ function json(body: unknown, status: number, secure: boolean): Response {
 }
 
 /** Copy a response, adding the security headers (asset responses are immutable). */
-export function withSecurityHeaders(response: Response, secure: boolean): Response {
+export function withSecurityHeaders(response: Response, secure: boolean, pathname = ''): Response {
     const headers = new Headers(response.headers);
     for (const [k, v] of Object.entries(securityHeaders(secure))) headers.set(k, v);
+    const cacheControl = cacheControlFor(pathname, headers.get('Content-Type'));
+    if (cacheControl) headers.set('Cache-Control', cacheControl);
     return new Response(response.body, {
         status: response.status,
         statusText: response.statusText,
@@ -60,6 +71,11 @@ export async function handle(request: Request, env: Env): Promise<Response> {
         return json(healthBody(url.pathname, env), 200, secure);
     }
 
+    if (url.pathname.startsWith('/socket.io/') && env.MULTIPLAYER === 'true' && env.GAME_SERVER) {
+        const stub = env.GAME_SERVER.get(env.GAME_SERVER.idFromName(GAME_SERVER_NAME));
+        return stub.fetch(request);
+    }
+
     if (isMultiplayerPath(url.pathname)) {
         return json(
             {
@@ -71,7 +87,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
         );
     }
 
-    return withSecurityHeaders(await env.ASSETS.fetch(request), secure);
+    return withSecurityHeaders(await env.ASSETS.fetch(request), secure, url.pathname);
 }
 
 export default {

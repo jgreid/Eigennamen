@@ -54,28 +54,39 @@ class EmulatedMulti implements RedisMulti {
     }
 
     exec(): Promise<unknown[] | null> {
-        try {
-            if (this.client.watchIsDirty()) throw new WatchError();
-            return Promise.resolve(this.ops.map((op) => op()));
-        } catch (err) {
-            return Promise.reject(err);
-        } finally {
-            this.client.clearWatch();
-        }
+        return this.client.run(() => {
+            try {
+                if (this.client.watchIsDirty()) throw new WatchError();
+                return this.ops.map((op) => op());
+            } finally {
+                this.client.clearWatch();
+            }
+        });
     }
 }
 
 export class EmulatedRedisClient implements RedisClient {
     private watched = new Map<string, string>();
 
+    /**
+     * Called after every command and MULTI exec. The Durable Object sets it to
+     * flushStore(), which issues storage writes for whatever just changed, at
+     * once: Cloudflare's output gate then holds every message sent after that
+     * point until those writes are durable, so no client ever sees a move that
+     * could still be lost.
+     */
+    onCommand: (() => void) | null = null;
+
     constructor(readonly store: MemoryRedisStore = new MemoryRedisStore()) {}
 
     /** Wrap a synchronous store call: results resolve, thrown errors reject. */
-    private run<T>(fn: () => T): Promise<T> {
+    run<T>(fn: () => T): Promise<T> {
         try {
             return Promise.resolve(fn());
         } catch (err) {
             return Promise.reject(err);
+        } finally {
+            this.onCommand?.();
         }
     }
 

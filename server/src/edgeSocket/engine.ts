@@ -41,7 +41,7 @@ type ReadyState = 'open' | 'closing' | 'closed';
 
 let idCounter = 0;
 function newId(): string {
-    const random = globalThis.crypto.getRandomValues(new Uint8Array(15));
+    const random = crypto.getRandomValues(new Uint8Array(15));
     let s = '';
     for (const b of random) s += String.fromCharCode(b);
     // engine.io ids are 20-char base64url strings; keep the shape, add a counter for uniqueness.

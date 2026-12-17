@@ -94,3 +94,48 @@ test('plain-http local dev gets no HSTS and no request upgrade', async () => {
     assert.equal(res.headers.get('Strict-Transport-Security'), null);
     assert.doesNotMatch(contentSecurityPolicy(false), /upgrade-insecure-requests/);
 });
+
+test('assets get the Permissions-Policy and Express cache rules', async () => {
+    const html = await handle(new Request('https://eigennamen.example/'), makeEnv());
+    assert.equal(html.headers.get('Permissions-Policy'), 'camera=(), microphone=(), geolocation=(), payment=()');
+    assert.equal(html.headers.get('Cache-Control'), 'no-cache');
+
+    const swEnv = makeEnv({
+        ASSETS: {
+            fetch: async () =>
+                new Response('self.x=1', {
+                    headers: { 'Content-Type': 'text/javascript', 'Cache-Control': 'max-age=60' },
+                }),
+        },
+    });
+    const sw = await handle(new Request('https://eigennamen.example/service-worker.js'), swEnv);
+    assert.equal(sw.headers.get('Cache-Control'), 'no-cache, no-store, must-revalidate');
+    const js = await handle(new Request('https://eigennamen.example/js/app.js'), swEnv);
+    assert.equal(js.headers.get('Cache-Control'), 'max-age=60');
+});
+
+test('/socket.io/ goes to the GameServer object only when MULTIPLAYER is on', async () => {
+    const forwarded: string[] = [];
+    const namespace = {
+        idFromName: (name: string) => ({ name }),
+        get: (id: { name: string }) => ({
+            fetch: async (request: Request) => {
+                forwarded.push(`${id.name} ${new URL(request.url).pathname}`);
+                return new Response('from object', { status: 200 });
+            },
+        }),
+    } as unknown as DurableObjectNamespace;
+    const req = () => new Request('https://eigennamen.example/socket.io/?EIO=4&transport=websocket');
+
+    const off = await handle(req(), makeEnv({ GAME_SERVER: namespace, MULTIPLAYER: 'false' }));
+    assert.equal(off.status, 503);
+    const on = await handle(req(), makeEnv({ GAME_SERVER: namespace, MULTIPLAYER: 'true' }));
+    assert.equal(await on.text(), 'from object');
+    assert.deepEqual(forwarded, ['global /socket.io/']);
+    // REST stays unavailable until it is served by the Worker.
+    const api = await handle(
+        new Request('https://eigennamen.example/api/rooms'),
+        makeEnv({ GAME_SERVER: namespace, MULTIPLAYER: 'true' })
+    );
+    assert.equal(api.status, 503);
+});

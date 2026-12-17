@@ -24,7 +24,7 @@ so game rules are not rewritten and every existing test keeps guarding them:
    Durable Object WebSocket, with rooms, acks and broadcasts, so the browser client
    doesn't change.
 3. **Process shims**: timers on alarms, the logger shim, Lua files inlined at build
-   (`cloudflare/inlineLua.mjs`), Node built-ins via `nodejs_compat`.
+   (`cloudflare/bundleHelpers.mjs`), Node built-ins via `nodejs_compat`.
 
 **Stage B (phase 8, after cutover): one Durable Object per room.** Once production runs
 on Cloudflare, rooms move into their own objects and the emulator layer is retired

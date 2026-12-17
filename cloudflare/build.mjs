@@ -1,24 +1,15 @@
 // Bundles the Worker with esbuild before wrangler deploys it (wrangler.toml
-// [build]). Two things wrangler's own bundler can't do: server code imports
-// `../utils/logger` (winston, fs, CommonJS exports), which this swaps for
-// src/shims/logger.ts; and scripts/index.ts reads the Lua files from disk, which
-// inlineLua.mjs turns into string literals. Node built-ins stay external;
+// [build]) with the transforms in bundleHelpers.mjs: the winston logger swapped
+// for src/shims/logger.ts, the Lua files inlined into scripts/index.ts, and the
+// socket handlers' test-only `module.exports` lines dropped. Node built-ins stay external;
 // `nodejs_compat` provides them.
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { inlineLuaEsbuild } from './inlineLua.mjs';
+import { builtinModules } from 'node:module';
+import { serverSourcesEsbuild } from './bundleHelpers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const shim = path.join(here, 'src/shims/logger.ts');
-
-const loggerShim = {
-    name: 'logger-shim',
-    setup(b) {
-        b.onResolve({ filter: /(^|\/)utils\/logger(\.ts|\.js)?$/ }, () => ({ path: shim }));
-    },
-};
-
 await build({
     entryPoints: [path.join(here, 'src/index.ts')],
     outfile: path.join(here, 'dist/index.js'),
@@ -28,8 +19,13 @@ await build({
     target: 'es2024',
     mainFields: ['module', 'main'],
     conditions: ['workerd', 'worker', 'import'],
-    external: ['node:*', 'crypto', 'fs', 'path', 'async_hooks', 'util', 'events', 'buffer', 'stream', 'os', 'url'],
-    plugins: [loggerShim, inlineLuaEsbuild],
+    // Node built-ins come from the runtime (nodejs_compat); bare names too, as server deps use them.
+    external: ['cloudflare:*', 'node:*', ...builtinModules],
+    plugins: [serverSourcesEsbuild],
+    // CommonJS dependencies (socket.io, engine.io, ws, debug…) call require('http')
+    // and the like, which an ES module bundle can only do through a runtime
+    // `require`. nodejs_compat's createRequire provides one for Node built-ins.
+    banner: { js: "import { createRequire as __cjsRequire } from 'node:module'; const require = __cjsRequire('/');" },
     sourcemap: true,
     logLevel: 'warning',
 });

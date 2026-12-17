@@ -1,8 +1,9 @@
 # Eigennamen on Cloudflare Workers (migration in progress: docs/CLOUDFLARE_MIGRATION.md).
 #
-# Phase 1: one Worker that serves the game UI from ../server/public as static
-# assets and answers /health with the build identity. Rooms (Durable Objects)
-# arrive in phase 2. The Fly.io app keeps serving players until cutover.
+# One Worker serves the game UI from ../server/public as static assets, answers
+# /health with the build identity, and routes /socket.io/ to the GameServer
+# Durable Object (staging and local dev only until cutover; MULTIPLAYER below).
+# The Fly.io app keeps serving players until cutover.
 #
 # Deploy: .github/workflows/deploy-cloudflare.yml deploys `--env staging` after
 # every green CI run on main (once DEPLOY_ENABLED is set). Production (the
@@ -12,7 +13,7 @@
 #   npx wrangler deploy --env staging --var APP_VERSION:<v> --var GIT_SHA:<sha>
 # Without the --vars, /health reads version "dev" and sha "unknown".
 #
-# Local dev: `npm run dev` → http://127.0.0.1:8787 (standalone mode works).
+# Local dev: `npm run dev` → http://127.0.0.1:8787 (`npm run dev:multiplayer` for rooms).
 
 name = "eigennamen"
 main = "dist/index.js"
@@ -34,9 +35,23 @@ watch_dir = ["src", "../server/src"]
 directory = "../server/public"
 binding = "ASSETS"
 run_worker_first = true
+# Like the Express catch-all: unknown non-API paths get the game page.
+not_found_handling = "single-page-application"
 
 [vars]
 ENVIRONMENT = "production"
+# Multiplayer on Cloudflare stays off in production until cutover (R97).
+MULTIPLAYER = "false"
+
+# Stage A: one GameServer object runs the existing multiplayer server
+# (src/gameServer.ts). SQLite-backed storage holds the emulated Redis keyspace.
+[[durable_objects.bindings]]
+name = "GAME_SERVER"
+class_name = "GameServer"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GameServer"]
 
 [observability]
 enabled = true
@@ -48,3 +63,8 @@ name = "eigennamen-staging"
 
 [env.staging.vars]
 ENVIRONMENT = "staging"
+MULTIPLAYER = "true"
+
+[[env.staging.durable_objects.bindings]]
+name = "GAME_SERVER"
+class_name = "GameServer"

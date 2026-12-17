@@ -1,7 +1,7 @@
 /**
  * Script text → twin. The emulated client's `eval` looks scripts up by their
  * exact text, the same strings the services pass to node-redis. (In the Worker
- * build, cloudflare/inlineLua.mjs rewrites scripts/index.ts to inline the .lua files,
+ * build, cloudflare/bundleHelpers.mjs rewrites scripts/index.ts to inline the .lua files,
  * since a Worker has no filesystem; the texts are identical.)
  */
 import * as scripts from '../../scripts';

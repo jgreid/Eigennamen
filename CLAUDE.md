@@ -104,7 +104,7 @@ npm run bots:train          # headless self-play
 
 `cloudflare/` (repo root): the Worker (`src/index.ts`, `headers.ts`, `health.ts`),
 `wrangler.toml` (production + `staging`), esbuild bundle (`build.mjs`: logger shim, Lua
-inlined by `inlineLua.mjs`), vitest tests in `test/`.
+inlined by `bundleHelpers.mjs`), vitest tests in `test/`.
 
 Repo root: `docs/`, `scripts/` (dev, Fly, embeddings, maps), `fly.toml`,
 `docker-compose.yml` (run compose and `fly` from the repo root, not `server/`),

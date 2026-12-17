@@ -1,15 +1,17 @@
 import { defineConfig } from 'vitest/config';
 import { fileURLToPath } from 'node:url';
 // @ts-expect-error plain ESM helper shared with build.mjs, no type declarations
-import { inlineLuaVite } from './inlineLua.mjs';
-
-// Same logger swap and Lua inlining as build.mjs, so tests run the code the Worker ships.
-const shim = fileURLToPath(new URL('./src/shims/logger.ts', import.meta.url));
+import { serverSourcesVite } from './bundleHelpers.mjs';
 
 export default defineConfig({
-    plugins: [inlineLuaVite],
+    plugins: [serverSourcesVite],
     resolve: {
-        alias: [{ find: /^(\.\.?\/)+(.*\/)?utils\/logger$/, replacement: shim }],
+        alias: [
+            {
+                find: 'cloudflare:workers',
+                replacement: fileURLToPath(new URL('./test/stubs/cloudflareWorkers.ts', import.meta.url)),
+            },
+        ],
     },
     test: {
         include: ['test/**/*.test.ts'],

@@ -1,8 +1,7 @@
 {
     "extends": "./tsconfig.json",
     "compilerOptions": {
-        "lib": ["es2024", "dom"],
-        "types": ["node"]
+        "types": ["node", "@cloudflare/workers-types"]
     },
     "include": ["src", "test"]
 }

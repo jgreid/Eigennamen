@@ -33,6 +33,8 @@ export function securityHeaders(secure: boolean): Record<string, string> {
         'Content-Security-Policy': contentSecurityPolicy(secure),
         'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
         'Cross-Origin-Resource-Policy': 'same-origin',
+        // app.ts sets the same: none of these browser features is used by the game.
+        'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
         'Referrer-Policy': 'strict-origin-when-cross-origin',
         'X-Content-Type-Options': 'nosniff',
         'X-DNS-Prefetch-Control': 'off',
@@ -41,4 +43,15 @@ export function securityHeaders(secure: boolean): Record<string, string> {
     };
     if (secure) headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains; preload';
     return headers;
+}
+
+/**
+ * Cache-Control as app.ts sets it: the service worker is never cached, and HTML
+ * always revalidates so cache-busted asset URLs take effect right after a deploy.
+ * Null leaves the asset's own caching alone.
+ */
+export function cacheControlFor(pathname: string, contentType: string | null): string | null {
+    if (pathname === '/service-worker.js') return 'no-cache, no-store, must-revalidate';
+    if (contentType?.startsWith('text/html')) return 'no-cache';
+    return null;
 }

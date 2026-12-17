@@ -105,4 +105,15 @@ describe('EmulatedRedisClient', () => {
         const p = c.sAdd('k', 'a');
         await expect(p).rejects.toThrow(/WRONGTYPE/);
     });
+
+    it('calls onCommand after every command and MULTI exec, even a failing one', async () => {
+        const c = new EmulatedRedisClient();
+        let calls = 0;
+        c.onCommand = () => calls++;
+        await c.set('k', 'v');
+        await c.get('k');
+        await c.sAdd('k', 'x').catch(() => undefined);
+        await c.multi().set('k', 'w').exec();
+        expect(calls).toBe(4);
+    });
 });
