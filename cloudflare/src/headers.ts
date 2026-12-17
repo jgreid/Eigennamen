@@ -7,42 +7,38 @@
  */
 
 const CSP_DIRECTIVES = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self'",
-  "img-src 'self' data: blob:",
-  "connect-src 'self'",
-  "font-src 'self'",
-  "object-src 'none'",
-  "media-src 'self'",
-  "frame-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  "worker-src 'self' blob:",
-  "manifest-src 'self'",
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self' data: blob:",
+    "connect-src 'self'",
+    "font-src 'self'",
+    "object-src 'none'",
+    "media-src 'self'",
+    "frame-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
 ];
 
 /** The CSP; over HTTPS it also upgrades stray http:// subresources (helmet does this in production only). */
 export function contentSecurityPolicy(secure: boolean): string {
-  return (
-    secure ? [...CSP_DIRECTIVES, "upgrade-insecure-requests"] : CSP_DIRECTIVES
-  ).join("; ");
+    return (secure ? [...CSP_DIRECTIVES, 'upgrade-insecure-requests'] : CSP_DIRECTIVES).join('; ');
 }
 
 export function securityHeaders(secure: boolean): Record<string, string> {
-  const headers: Record<string, string> = {
-    "Content-Security-Policy": contentSecurityPolicy(secure),
-    "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
-    "Cross-Origin-Resource-Policy": "same-origin",
-    "Referrer-Policy": "strict-origin-when-cross-origin",
-    "X-Content-Type-Options": "nosniff",
-    "X-DNS-Prefetch-Control": "off",
-    "X-Frame-Options": "DENY",
-    "X-Permitted-Cross-Domain-Policies": "none",
-  };
-  if (secure)
-    headers["Strict-Transport-Security"] =
-      "max-age=31536000; includeSubDomains; preload";
-  return headers;
+    const headers: Record<string, string> = {
+        'Content-Security-Policy': contentSecurityPolicy(secure),
+        'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+        'Cross-Origin-Resource-Policy': 'same-origin',
+        'Referrer-Policy': 'strict-origin-when-cross-origin',
+        'X-Content-Type-Options': 'nosniff',
+        'X-DNS-Prefetch-Control': 'off',
+        'X-Frame-Options': 'DENY',
+        'X-Permitted-Cross-Domain-Policies': 'none',
+    };
+    if (secure) headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains; preload';
+    return headers;
 }

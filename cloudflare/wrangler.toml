@@ -15,8 +15,16 @@
 # Local dev: `npm run dev` → http://127.0.0.1:8787 (standalone mode works).
 
 name = "eigennamen"
-main = "src/index.ts"
+main = "dist/index.js"
 compatibility_date = "2026-12-01"
+# Node built-ins (crypto, async_hooks) that the shared server code imports.
+compatibility_flags = ["nodejs_compat"]
+
+# build.mjs bundles src/ with esbuild first, swapping the server's winston
+# logger for src/shims/logger.ts; wrangler then deploys dist/index.js.
+[build]
+command = "node build.mjs"
+watch_dir = ["src", "../server/src"]
 
 # The UI is the same server/public/ the Express app serves; `npm run build` in
 # server/ keeps its bundle current (the compiled bundle is committed).
