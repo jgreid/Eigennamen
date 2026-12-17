@@ -104,6 +104,24 @@ export async function setLanguage(lang: string, persist: boolean = true): Promis
 
     // Translate all data-i18n elements
     translatePage();
+    // ...and let modules re-render text they built with t() before these
+    // translations existed (a game started while the locale was loading) or in
+    // the previous language.
+    for (const listener of languageListeners) {
+        try {
+            listener();
+        } catch (err) {
+            logger.error('Language listener failed:', err);
+        }
+    }
+}
+
+const languageListeners = new Set<() => void>();
+
+/** Run `listener` after every language load or switch (returns an unsubscribe). */
+export function onLanguageApplied(listener: () => void): () => void {
+    languageListeners.add(listener);
+    return () => languageListeners.delete(listener);
 }
 
 /**
