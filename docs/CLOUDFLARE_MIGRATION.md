@@ -90,6 +90,7 @@ curl -s https://eigennamen-staging.<account>.workers.dev/health
 cd cloudflare
 npm install
 npm run dev          # wrangler dev on http://127.0.0.1:8787 (standalone mode works)
+npm run dev:multiplayer   # same, with /socket.io/ routed to the GameServer object
 npm test             # Worker unit tests
 npm run typecheck
 npm run dry-run      # bundle both environments without credentials
@@ -98,3 +99,14 @@ npx wrangler tail --env staging   # live logs from staging
 
 Rebuild the UI bundle first (`cd server && npm run build`) when frontend source changed,
 because the Worker serves the committed `server/public/` as is.
+
+To run the browser suite against the Worker, start `wrangler dev` on port 3000 with
+multiplayer on and the E2E per-IP limits raised (wrangler `--var`s reach
+`process.env`), then run Playwright with its own server disabled:
+
+```sh
+npx wrangler dev --port 3000 --var MULTIPLAYER:true --var SOCKET_IP_RATE_LIMIT_MULTIPLIER:50 \
+  --var GLOBAL_IP_RATE_LIMIT_MAX:5000 --var MAX_CONNECTIONS_PER_IP:500
+```
+
+Restart `wrangler dev` after rebuilding the UI bundle; it keeps serving the old asset list.

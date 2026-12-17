@@ -115,10 +115,10 @@ splits rooms into their own objects, which also makes the section 5 items moot.
 | Id | Phase | Item | Status |
 | -- | ----- | ---- | ------ |
 | R91 | 1 | `cloudflare/` Worker: static UI with the Express security headers, `/health` version + commit, CI dry-run job, gated `deploy-cloudflare.yml` (main → staging) | done (#660) |
-| R92 | 2 | TypeScript twin of every Lua script (`redisEmulator/twins/`), each matched against real Redis branch by branch; Worker bundles shared server code | in progress: pure game ops + Worker build in #664; twins for all 31 scripts plus the 2 inline ones next |
-| R93 | 3 | Redis emulator for the Durable Object: keyspace, node-redis facade (`eval` via twins, WATCH/MULTI, SCAN), write-through to DO storage, Lua inlined in the Worker build; services differential test vs real Redis | in progress (with R92's PR) |
-| R94 | 4 | Socket.io (engine.io v4) wire protocol on a Durable Object WebSocket, so the browser client is unchanged; Playwright suite against `wrangler dev` | open |
-| R95 | 5 | `GameServer` Durable Object running the socket handlers, services, timers (alarm re-arm) and bots; REST routes in the Worker | open |
+| R92 | 2 | TypeScript twin of every Lua script (`redisEmulator/twins/`), each matched against real Redis branch by branch; Worker bundles shared server code | done (#664) |
+| R93 | 3 | Redis emulator for the Durable Object: keyspace, node-redis facade (`eval` via twins, WATCH/MULTI, SCAN), write-through to DO storage, Lua inlined in the Worker build; services differential test vs real Redis | done (#664) |
+| R94 | 4 | Socket.io (engine.io v4) wire protocol on a Durable Object WebSocket, so the browser client is unchanged; Playwright suite against `wrangler dev` | done (#664): `edgeSocket/engine.ts`; 166/177 specs pass on `wrangler dev`, the rest need R95's REST routes |
+| R95 | 5 | `GameServer` Durable Object running the socket handlers, services, timers (alarm re-arm) and bots; REST routes in the Worker | in progress: the object runs the handlers, services and bots (association table) with write-through storage (#664); left: REST/admin/CORS routes, waking the object for a due turn timer after eviction, the express-rate-limit module-scope warning |
 | R96 | 6 | Embeddings in a Cloudflare Container with table fallback; LLM advice via `fetch`; history/replays/admin on the emulator | open |
 | R97 | 7 | Staging soak, production on a `v*` tag, domain switch, then remove Fly, Upstash and Fly-only code and docs (needs Jeff's go-ahead) | open |
 | R98 | 8 | Split into one Durable Object per room; retire the emulator layer piece by piece | open |
