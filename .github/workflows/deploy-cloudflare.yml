@@ -73,9 +73,15 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: cloudflare/package-lock.json
+          cache-dependency-path: |
+            cloudflare/package-lock.json
+            server/package-lock.json
 
       - run: npm ci --no-audit --no-fund
+
+      - name: Server dependencies (shared code the Worker bundles)
+        working-directory: server
+        run: npm ci --no-audit --no-fund --ignore-scripts
 
       - name: Check the configuration
         env:
