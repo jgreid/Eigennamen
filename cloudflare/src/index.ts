@@ -15,6 +15,7 @@
 import { cacheControlFor, securityHeaders } from './headers.ts';
 
 export { GameServer } from './gameServer.ts';
+export { BotDecider } from './botDecider.ts';
 import { healthBody, isHealthPath } from './health.ts';
 
 export interface Env {

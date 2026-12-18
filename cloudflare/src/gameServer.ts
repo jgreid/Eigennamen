@@ -19,7 +19,8 @@
  *   the past-due timer.
  *
  * Bots get the committed default-list semantic map (bundled; the Fly image reads
- * it from disk) on top of the association table.
+ * it from disk) on top of the association table, and, where the BOT_DECIDER
+ * container is bound, make their decisions there with word embeddings.
  *
  * The server modules are imported inside the constructor, not at the top of
  * the module: they create rate limiters and timers when they load, which the
@@ -33,6 +34,7 @@ import { handleAsNodeRequest } from 'cloudflare:node';
 import { createServer, type Server as HttpServer } from 'node:http';
 
 import type { EdgeGameServer } from '../../server/src/edgeSocket/gameServer';
+import { containerDecider, type DeciderNamespace } from './botDecider';
 import type { EntryStorage } from '../../server/src/redisEmulator/persistence';
 import type { MemoryRedisStore } from '../../server/src/redisEmulator/store';
 
@@ -44,6 +46,8 @@ const TIMER_KEY_PREFIX = 'timer:';
 
 export interface GameServerEnv {
     ASSETS?: { fetch(request: Request): Promise<Response> };
+    /** The embeddings decision container (botDecider.ts); absent in local dev. */
+    BOT_DECIDER?: DeciderNamespace;
 }
 
 /**
@@ -114,6 +118,7 @@ export class GameServer extends DurableObject<GameServerEnv> {
                 { setAdminPageLoader },
                 { useSemanticMaps },
                 { default: defaultMap },
+                { setRemoteBotDecider },
             ] = await Promise.all([
                 import('../../server/src/edgeSocket/gameServer'),
                 import('../../server/src/redisEmulator/persistence'),
@@ -121,9 +126,12 @@ export class GameServer extends DurableObject<GameServerEnv> {
                 import('../../server/src/routes/adminRoutes'),
                 import('../../server/src/bots/semantics/selectBackend'),
                 import('../../server/src/bots/data/semantic-maps/default-en.json'),
+                import('../../server/src/bots/remoteDecision'),
             ]);
             // The committed default-list map, which the Fly image reads from disk.
             useSemanticMaps([defaultMap]);
+            // Bot decisions with embeddings, in the container, when it is bound.
+            if (env.BOT_DECIDER) setRemoteBotDecider(containerDecider(env.BOT_DECIDER));
             const storage = ctx.storage as unknown as EntryStorage;
             const store = await loadStore(storage);
             setAdminPageLoader(() => this.asset('/admin.html'));

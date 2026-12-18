@@ -319,6 +319,83 @@ describe('botController.tickRoom', () => {
     });
 });
 
+describe('botController with a remote decider (R96)', () => {
+    const { setRemoteBotDecider } = require('../../bots/remoteDecision');
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        stopBotController();
+        initBotController(mockIo);
+        playerService.updatePlayer.mockResolvedValue({});
+        playerService.getPlayersInRoom.mockResolvedValue([spymasterBot]);
+        playerService.getPlayer.mockImplementation(async (sid) =>
+            sid === spymasterBot.sessionId ? spymasterBot : null
+        );
+        playerService.getTeamMembers.mockResolvedValue([spymasterBot]);
+        botService.getBotConfig.mockResolvedValue({ strategyId: 'randomSpymaster', skillPreset: 'expert', seed: 7 });
+    });
+    afterEach(() => {
+        setRemoteBotDecider(null);
+        stopBotController();
+    });
+
+    it("plays the remote decider's move, sending it the bot's config and game", async () => {
+        gameService.getGame.mockResolvedValueOnce(gameNoClue).mockResolvedValue(gameWithClue);
+        const decider = jest.fn(async () => ({ kind: 'clue', word: 'ORCHARD', number: 2 }));
+        setRemoteBotDecider(decider);
+
+        await tickRoom('ROOM01');
+
+        expect(decider).toHaveBeenCalledWith(
+            expect.objectContaining({
+                kind: 'action',
+                strategyId: 'randomSpymaster',
+                skillPreset: 'expert',
+                gameMode: 'classic',
+                game: expect.objectContaining({ id: 'g' }),
+                seat: expect.objectContaining({ sessionId: 'bot-1' }),
+            })
+        );
+        expect(gameActions.applyClue).toHaveBeenCalledTimes(1);
+        expect(gameActions.applyClue.mock.calls[0][3]).toBe('ORCHARD');
+        expect(gameActions.applyClue.mock.calls[0][4]).toBe(2);
+    });
+
+    it('decides locally when the remote decider fails', async () => {
+        gameService.getGame.mockResolvedValueOnce(gameNoClue).mockResolvedValue(gameWithClue);
+        setRemoteBotDecider(jest.fn(async () => Promise.reject(new Error('container cold'))));
+
+        await tickRoom('ROOM01');
+
+        expect(gameActions.applyClue).toHaveBeenCalledTimes(1);
+        expect(logger.warn).toHaveBeenCalledWith(
+            expect.stringContaining('Remote bot decision failed'),
+            expect.anything()
+        );
+    });
+
+    it("uses the remote advisor's suggestions", async () => {
+        const advisorGame = { ...gameNoClue, currentClue: { team: 'red', word: 'ANIMAL', number: 2 }, stateVersion: 9 };
+        const members = [
+            { sessionId: 'human-1', nickname: 'H', team: 'red', role: 'clicker', isBot: false, connected: true },
+            { sessionId: 'adv-1', nickname: 'A', team: 'red', role: 'advisor', isBot: true, connected: true },
+        ];
+        gameService.getGame.mockResolvedValue(advisorGame);
+        playerService.getTeamMembers.mockResolvedValue(members);
+        setRemoteBotDecider(jest.fn(async () => [{ index: 2, confidence: 0.8, reason: 'remote' }]));
+
+        await tickRoom('ROOM01');
+
+        expect(suggestGuesses).not.toHaveBeenCalled();
+        expect(safeEmitToPlayers).toHaveBeenCalledWith(
+            mockIo,
+            members,
+            'game:botSuggestion',
+            expect.objectContaining({ suggestions: [expect.objectContaining({ index: 2, reason: 'remote' })] })
+        );
+    });
+});
+
 describe('botMayStillAct (N21 game-boundary guard)', () => {
     const seat = {
         sessionId: 'bot-1',

@@ -9,8 +9,8 @@ name: Deploy (Cloudflare)
 # Production moves to a `v*` tag at cutover (migration phase 7), as in Trystero.
 #
 # One-time setup (repository settings; nothing here is secret in the tree):
-#   Secrets      CLOUDFLARE_API_TOKEN   (Workers Scripts:Edit, Account Settings:Read;
-#                                        later phases add D1:Edit and Containers)
+#   Secrets      CLOUDFLARE_API_TOKEN   (Workers Scripts:Edit, Containers:Edit,
+#                                        Account Settings:Read; later phases add D1:Edit)
 #                CLOUDFLARE_ACCOUNT_ID
 #   Variables    DEPLOY_ENABLED = true  (the gate: until it is set, every run
 #                                        of this workflow skips instead of failing)
