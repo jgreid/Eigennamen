@@ -18,6 +18,9 @@
  *   evicted an idle object: waking runs the constructor, whose re-arm fires
  *   the past-due timer.
  *
+ * Bots get the committed default-list semantic map (bundled; the Fly image reads
+ * it from disk) on top of the association table.
+ *
  * The server modules are imported inside the constructor, not at the top of
  * the module: they create rate limiters and timers when they load, which the
  * runtime only allows inside a request (or object start), not at global scope.
@@ -104,13 +107,23 @@ export class GameServer extends DurableObject<GameServerEnv> {
     constructor(ctx: DurableObjectState, env: GameServerEnv) {
         super(ctx, env);
         void ctx.blockConcurrencyWhile(async () => {
-            const [{ startEdgeGameServer }, { flushStore, loadStore }, { default: app }, { setAdminPageLoader }] =
-                await Promise.all([
-                    import('../../server/src/edgeSocket/gameServer'),
-                    import('../../server/src/redisEmulator/persistence'),
-                    import('../../server/src/app'),
-                    import('../../server/src/routes/adminRoutes'),
-                ]);
+            const [
+                { startEdgeGameServer },
+                { flushStore, loadStore },
+                { default: app },
+                { setAdminPageLoader },
+                { useSemanticMaps },
+                { default: defaultMap },
+            ] = await Promise.all([
+                import('../../server/src/edgeSocket/gameServer'),
+                import('../../server/src/redisEmulator/persistence'),
+                import('../../server/src/app'),
+                import('../../server/src/routes/adminRoutes'),
+                import('../../server/src/bots/semantics/selectBackend'),
+                import('../../server/src/bots/data/semantic-maps/default-en.json'),
+            ]);
+            // The committed default-list map, which the Fly image reads from disk.
+            useSemanticMaps([defaultMap]);
             const storage = ctx.storage as unknown as EntryStorage;
             const store = await loadStore(storage);
             setAdminPageLoader(() => this.asset('/admin.html'));

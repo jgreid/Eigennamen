@@ -47,6 +47,9 @@ ENVIRONMENT = "production"
 # passes as `--var CORS_ORIGIN:<WORKER_URL>`; `npm run dev:multiplayer` runs it
 # as development instead.
 NODE_ENV = "production"
+# Bots' Claude advice, as in fly.toml: dormant until the ANTHROPIC_API_KEY Worker
+# secret is set (`npx wrangler secret put ANTHROPIC_API_KEY [--env staging]`).
+BOT_LLM_MODEL = "claude-haiku-5-5"
 # Multiplayer on Cloudflare stays off in production until cutover (R97).
 MULTIPLAYER = "false"
 
@@ -71,6 +74,7 @@ name = "eigennamen-staging"
 [env.staging.vars]
 ENVIRONMENT = "staging"
 NODE_ENV = "production"
+BOT_LLM_MODEL = "claude-haiku-5-5"
 MULTIPLAYER = "true"
 
 [[env.staging.durable_objects.bindings]]

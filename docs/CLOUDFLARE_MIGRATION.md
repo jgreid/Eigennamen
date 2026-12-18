@@ -46,7 +46,8 @@ piece by piece.
   awake. Its alarm is always set for the next turn-timer deadline (or key expiry), so
   an evicted object wakes in time: the constructor's re-arm (the R84 path) fires the
   past-due timer.
-- **Bots and embeddings** (phases 5–6): strategies, personas and the association table
+- **Bots and embeddings** (phases 5–6): strategies, personas, the association table and
+  the committed default-list semantic map (bundled into the Worker, `useSemanticMaps`)
   run in the object. Claude advice calls the Anthropic API with `fetch`
   (`ANTHROPIC_API_KEY` is a Worker secret). Word embeddings (about 2 GB of vectors, far
   over a Worker's 128 MB) run in a Cloudflare Container; bots fall back to the
