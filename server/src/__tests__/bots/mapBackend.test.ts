@@ -14,7 +14,7 @@ import {
     type SemanticMap,
 } from '../../bots/semantics/mapBackend';
 import { tableBackend } from '../../bots/semantics/tableBackend';
-import { getSemanticBackend, resetSemanticBackendCache } from '../../bots/semantics/selectBackend';
+import { getSemanticBackend, resetSemanticBackendCache, useSemanticMaps } from '../../bots/semantics/selectBackend';
 import { analyzeGames } from '../../bots/harness/analyze';
 import type { Entrant } from '../../bots/harness/types';
 
@@ -203,6 +203,36 @@ describe('selectBackend chain with BOT_SEMANTIC_MAPS_DIR', () => {
         mkdirSync(join(dir, 'empty-subdir'), { recursive: true });
         resetSemanticBackendCache();
         expect(getSemanticBackend().id).toBe('table');
+    });
+});
+
+describe('useSemanticMaps (maps supplied in memory, as on Cloudflare)', () => {
+    afterEach(() => resetSemanticBackendCache());
+
+    it('overlays the supplied maps with no maps directory at all', () => {
+        process.env.BOT_SEMANTIC_MAPS_DIR = join(tmpdir(), 'eig-maps-none-at-all');
+        try {
+            expect(useSemanticMaps([CUSTOM_MAP, { version: 9 }])).toBe(1);
+            const backend = getSemanticBackend();
+            expect(backend.id).toBe('custom-map');
+            expect(backend.relatedness('SCIENCE', 'QUANTUM')).toBe(1);
+        } finally {
+            delete process.env.BOT_SEMANTIC_MAPS_DIR;
+        }
+    });
+
+    it('replaces an already-built backend, and null returns to the directory', () => {
+        expect(getSemanticBackend().id).toBe('table');
+        useSemanticMaps([CUSTOM_MAP]);
+        expect(getSemanticBackend().id).toBe('custom-map');
+        useSemanticMaps(null);
+        expect(getSemanticBackend().id).toBe('table');
+    });
+
+    it('accepts the committed default-list map', () => {
+        const defaultMap = require('../../bots/data/semantic-maps/default-en.json');
+        expect(useSemanticMaps([defaultMap])).toBe(1);
+        expect(getSemanticBackend().id).toBe('custom-map');
     });
 });
 

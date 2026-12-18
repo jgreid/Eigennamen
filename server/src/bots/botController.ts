@@ -39,6 +39,7 @@ import { dryRunAdviceConfig, dryRunChosenClue, describeDryRunVeto } from './llm/
 import { applyClue, applyReveal, applyEndTurn } from '../socket/handlers/gameActions';
 import type { GameActor } from '../socket/handlers/gameActions';
 import { isKnownBotless, isBotfulnessKnown, recordBotful, clearBotRoomCache } from './botRoomCache';
+import { adviceToWire, decideRemotely, hasRemoteBotDecider, suggestRemotely } from './remoteDecision';
 
 /** Does the room hold any bot player at all? Used once per unknown room to seed
  *  the botful-room cache (E3), so bot-less rooms stop paying per-mutation reads. */
@@ -394,10 +395,25 @@ async function emitAdvisorSuggestions(
     if (isLLMAdviceEnabled()) {
         guessScores = (await rankGuesses(view, llmAdviceConfig('clicker'))) ?? undefined;
     }
-    const suggestions = suggestGuesses(view, getSemanticBackend(), 3, skill, makeRng(seed), {
-        ownRemaining,
-        guessScores,
-    });
+    // R96: the remote decider (embeddings in a container on Cloudflare) when
+    // installed, else here; a remote failure falls back to here.
+    const remote = hasRemoteBotDecider()
+        ? await suggestRemotely({
+              kind: 'suggest',
+              view,
+              skillPreset: cfg?.skillPreset,
+              seed,
+              max: 3,
+              ownRemaining,
+              guessScores: guessScores ? [...guessScores] : undefined,
+          })
+        : null;
+    const suggestions =
+        remote ??
+        suggestGuesses(view, getSemanticBackend(), 3, skill, makeRng(seed), {
+            ownRemaining,
+            guessScores,
+        });
     if (suggestions.length === 0) return;
 
     // Scoped to this team's own members only (not safeEmitToRoom) — these are
@@ -626,21 +642,42 @@ export async function tickRoom(roomCode: string): Promise<void> {
                 llm,
             };
 
-            // E4: for a spymaster decision, warm the embeddings nearest() cache
-            // off the event loop first (chunked, yielding), so the sync decision
-            // below doesn't run up to 16 full-vocabulary scans inline and stall
-            // every other room. No-op unless embeddings are enabled.
-            if (role === 'spymaster') {
-                await prewarmSpymasterClues(game, team, getSemanticBackend());
-            }
-
-            // Capture the game's identity BEFORE the awaits below (prewarm ran
-            // above; the pace pause runs next). If a forfeit + next-round replaces
+            // Capture the game's identity BEFORE the awaits below (remote decision
+            // or prewarm, then the pace pause). If a forfeit + next-round replaces
             // the game during that window, this stale action must not land in the
             // new one. (N21)
             const expectedGameId = game.id;
 
-            let action = playOneAction(game, seat, strategy, ctx);
+            // R96: with a remote decider installed (Cloudflare: the embeddings
+            // container), the same decision is made there with the vectors; any
+            // failure returns null and the bot decides here as before.
+            const decide = async (decisionCtx: typeof ctx) => {
+                const remote = hasRemoteBotDecider()
+                    ? await decideRemotely({
+                          kind: 'action',
+                          game,
+                          seat,
+                          strategyId: cfg.strategyId,
+                          skillPreset: cfg.skillPreset,
+                          seed,
+                          gameMode: decisionCtx.gameMode,
+                          memory: decisionCtx.memory,
+                          guesserTemperature: decisionCtx.guesserTemperature,
+                          llm: adviceToWire(decisionCtx.llm),
+                      })
+                    : null;
+                if (remote) return remote;
+                // E4: for a spymaster decision, warm the embeddings nearest() cache
+                // off the event loop first (chunked, yielding), so the sync decision
+                // below doesn't run up to 16 full-vocabulary scans inline and stall
+                // every other room. No-op unless embeddings are enabled.
+                if (role === 'spymaster') {
+                    await prewarmSpymasterClues(game, team, getSemanticBackend());
+                }
+                return playOneAction(game, seat, strategy, decisionCtx);
+            };
+
+            let action = await decide(ctx);
             if (action.kind === 'noop') break;
 
             // Guesser dry-run (the verifier/guesser asymmetry fix — see
@@ -674,7 +711,7 @@ export async function tickRoom(roomCode: string): Promise<void> {
                             clues: [...ctx.memory.clues, { word: action.word, number: 1, taken: 0, bounced: true }],
                         },
                     };
-                    const retry = playOneAction(game, seat, strategy, retryCtx);
+                    const retry = await decide(retryCtx);
                     if (retry.kind === 'clue') {
                         const second = await dryRunChosenClue(board, retry.word, retry.number);
                         if (second.veto) {

@@ -1,19 +1,21 @@
 /**
- * Eigennamen's Cloudflare Worker (migration phase 1).
+ * Eigennamen's Cloudflare Worker.
  *
  * Serves the game UI (server/public/, as Workers static assets) with the same
  * security headers the Express app sets, and answers /health with the build
  * identity (version + commit) that deploy-cloudflare.yml passes with `--var`.
  *
- * Multiplayer is not wired up yet: the room Durable Object arrives in phase 2
- * and the WebSocket transport in phase 4 (docs/CLOUDFLARE_MIGRATION.md). Until
- * then /socket.io/* and /api/* answer 503 with MULTIPLAYER_NOT_AVAILABLE, and
- * standalone mode (game state in the URL) is fully playable.
+ * With MULTIPLAYER on, everything the Fly server answers beyond static files
+ * goes to the GameServer Durable Object, which runs that same server: the
+ * Socket.io endpoint, the REST API, the admin dashboard and the metrics routes
+ * (see isGameServerPath). With it off they answer 503 MULTIPLAYER_NOT_AVAILABLE
+ * and standalone mode (game state in the URL) is fully playable.
  */
 
 import { cacheControlFor, securityHeaders } from './headers.ts';
 
 export { GameServer } from './gameServer.ts';
+export { BotDecider } from './botDecider.ts';
 import { healthBody, isHealthPath } from './health.ts';
 
 export interface Env {
@@ -34,9 +36,25 @@ export interface Env {
 /** All rooms share one GameServer object in stage A. */
 const GAME_SERVER_NAME = 'global';
 
-/** Paths the Fly server answers that this Worker does not serve yet. */
-export function isMultiplayerPath(pathname: string): boolean {
-    return pathname.startsWith('/socket.io/') || pathname === '/socket.io' || pathname.startsWith('/api/');
+/**
+ * Paths the multiplayer server answers (everything but static files and the
+ * Worker's own /health, /health/live and /health/ready). `/admin.html` is
+ * included so the dashboard shell is never served as a public asset: the
+ * server redirects it to the password-guarded /admin (R3).
+ */
+export function isGameServerPath(pathname: string): boolean {
+    if (isHealthPath(pathname)) return false;
+    const under = (prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
+    return (
+        pathname.startsWith('/socket.io/') ||
+        pathname === '/socket.io' ||
+        under('/api') ||
+        under('/admin') ||
+        pathname === '/admin.html' ||
+        under('/health') ||
+        under('/metrics') ||
+        under('/api-docs')
+    );
 }
 
 function json(body: unknown, status: number, secure: boolean): Response {
@@ -71,12 +89,12 @@ export async function handle(request: Request, env: Env): Promise<Response> {
         return json(healthBody(url.pathname, env), 200, secure);
     }
 
-    if (url.pathname.startsWith('/socket.io/') && env.MULTIPLAYER === 'true' && env.GAME_SERVER) {
+    if (isGameServerPath(url.pathname) && env.MULTIPLAYER === 'true' && env.GAME_SERVER) {
         const stub = env.GAME_SERVER.get(env.GAME_SERVER.idFromName(GAME_SERVER_NAME));
         return stub.fetch(request);
     }
 
-    if (isMultiplayerPath(url.pathname)) {
+    if (isGameServerPath(url.pathname)) {
         return json(
             {
                 error: 'MULTIPLAYER_NOT_AVAILABLE',

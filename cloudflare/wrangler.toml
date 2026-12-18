@@ -1,8 +1,10 @@
 # Eigennamen on Cloudflare Workers (migration in progress: docs/CLOUDFLARE_MIGRATION.md).
 #
 # One Worker serves the game UI from ../server/public as static assets, answers
-# /health with the build identity, and routes /socket.io/ to the GameServer
-# Durable Object (staging and local dev only until cutover; MULTIPLAYER below).
+# /health with the build identity, and routes the multiplayer server's paths
+# (/socket.io/, /api/, /admin, /health/metrics, /metrics, /api-docs) to the
+# GameServer Durable Object (staging and local dev only until cutover;
+# MULTIPLAYER below).
 # The Fly.io app keeps serving players until cutover.
 #
 # Deploy: .github/workflows/deploy-cloudflare.yml deploys `--env staging` after
@@ -40,6 +42,14 @@ not_found_handling = "single-page-application"
 
 [vars]
 ENVIRONMENT = "production"
+# The game server's own mode (strict CSP, HSTS, websocket-only, admin-gated
+# metrics). It refuses to start without CORS_ORIGIN, which the deploy workflow
+# passes as `--var CORS_ORIGIN:<WORKER_URL>`; `npm run dev:multiplayer` runs it
+# as development instead.
+NODE_ENV = "production"
+# Bots' Claude advice, as in fly.toml: dormant until the ANTHROPIC_API_KEY Worker
+# secret is set (`npx wrangler secret put ANTHROPIC_API_KEY [--env staging]`).
+BOT_LLM_MODEL = "claude-haiku-5-5"
 # Multiplayer on Cloudflare stays off in production until cutover (R97).
 MULTIPLAYER = "false"
 
@@ -49,12 +59,44 @@ MULTIPLAYER = "false"
 name = "GAME_SERVER"
 class_name = "GameServer"
 
+# Bot decisions with word embeddings (src/botDecider.ts): the server's Docker
+# image with the vectors baked in, as fly.toml builds it, running the decision
+# service. `durable_object` scheduling policy: BotDecider picks the image and
+# instance size when it starts the container. `wrangler deploy` builds the image
+# with Docker and pushes it to Cloudflare's registry (the first build downloads
+# the model, ~350 MB). One instance; it stops 15 minutes after the last decision.
+[[containers]]
+class_name = "BotDecider"
+scheduling_policy = "durable_object"
+
+[containers.images.base]
+dockerfile = "../server/Dockerfile"
+build_context = ".."
+
+[containers.images.base.build_vars]
+BOT_EMBEDDINGS_MODEL = "numberbatch"
+BOT_EMBEDDINGS_WIDE = "110000"
+
+[[durable_objects.bindings]]
+name = "BOT_DECIDER"
+class_name = "BotDecider"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["GameServer"]
 
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["BotDecider"]
+
 [observability]
 enabled = true
+
+# Local dev skips the decision container (building it needs Docker and downloads
+# the model); bots there use the bundled map and the association table. To try
+# it locally: `npx wrangler dev --enable-containers` with Docker running.
+[dev]
+enable_containers = false
 
 # Staging: its own Worker (and, from phase 2, its own Durable Object namespace,
 # so rooms never cross environments). `vars` are not inherited by environments.
@@ -63,8 +105,26 @@ name = "eigennamen-staging"
 
 [env.staging.vars]
 ENVIRONMENT = "staging"
+NODE_ENV = "production"
+BOT_LLM_MODEL = "claude-haiku-5-5"
 MULTIPLAYER = "true"
 
 [[env.staging.durable_objects.bindings]]
 name = "GAME_SERVER"
 class_name = "GameServer"
+
+[[env.staging.durable_objects.bindings]]
+name = "BOT_DECIDER"
+class_name = "BotDecider"
+
+[[env.staging.containers]]
+class_name = "BotDecider"
+scheduling_policy = "durable_object"
+
+[env.staging.containers.images.base]
+dockerfile = "../server/Dockerfile"
+build_context = ".."
+
+[env.staging.containers.images.base.build_vars]
+BOT_EMBEDDINGS_MODEL = "numberbatch"
+BOT_EMBEDDINGS_WIDE = "110000"

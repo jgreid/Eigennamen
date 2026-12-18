@@ -25,7 +25,7 @@ import { join } from 'path';
 import type { SemanticBackend } from './backend';
 import { tableBackend } from './tableBackend';
 import { makeVectorBackend, makeVectorBackendAsync } from './vectorBackend';
-import { loadSemanticMaps, makeCustomMapBackend } from './mapBackend';
+import { isSemanticMap, loadSemanticMaps, makeCustomMapBackend, type SemanticMap } from './mapBackend';
 import logger from '../../utils/logger';
 
 /** The fully-resolved backend (with vectors if configured), once available. */
@@ -37,6 +37,26 @@ let baseCached: SemanticBackend | undefined;
 let warming: Promise<void> | null = null;
 /** Memoised auto-detection result (null = looked and found nothing). */
 let detected: string | null | undefined;
+/** Maps handed over in memory (useSemanticMaps); they replace the maps directory. */
+let providedMaps: SemanticMap[] | null = null;
+
+/**
+ * Supply the semantic maps directly instead of reading the maps directory: the
+ * Cloudflare game server has no filesystem, so it bundles the committed maps
+ * (default-en.json) and passes them here before the first bot decision.
+ * Invalid documents are skipped with a warning, as in loadSemanticMaps. Pass
+ * null to go back to the directory. Returns how many maps were accepted.
+ */
+export function useSemanticMaps(docs: readonly unknown[] | null): number {
+    const maps = docs === null ? null : docs.filter(isSemanticMap);
+    if (docs !== null && maps !== null && maps.length < docs.length) {
+        logger.warn(`Bot semantic maps: ${docs.length - maps.length} supplied document(s) were not valid maps`);
+    }
+    providedMaps = maps;
+    cached = undefined;
+    baseCached = undefined;
+    return maps?.length ?? 0;
+}
 
 function readNumberEnv(name: string): number | undefined {
     const raw = process.env[name];
@@ -117,7 +137,7 @@ function buildBase(): SemanticBackend {
     const mapsDir =
         explicitDir ??
         (process.env.NODE_ENV === 'test' ? null : join(process.cwd(), 'src', 'bots', 'data', 'semantic-maps'));
-    const maps = mapsDir ? loadSemanticMaps(mapsDir) : [];
+    const maps = providedMaps ?? (mapsDir ? loadSemanticMaps(mapsDir) : []);
     const base = maps.length > 0 ? makeCustomMapBackend(maps, tableBackend) : tableBackend;
 
     if (maps.length > 0) {
@@ -237,6 +257,7 @@ export async function warmSemanticBackend(): Promise<void> {
 
 /** Test-only: drop the memoised backend so a new env configuration takes effect. */
 export function resetSemanticBackendCache(): void {
+    providedMaps = null;
     cached = undefined;
     baseCached = undefined;
     warming = null;

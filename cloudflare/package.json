@@ -7,11 +7,11 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "dev:multiplayer": "wrangler dev --var MULTIPLAYER:true",
+    "dev:multiplayer": "wrangler dev --var MULTIPLAYER:true --var NODE_ENV:development",
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "vitest run",
-    "dry-run": "wrangler deploy --dry-run --env= --outdir .wrangler/dry-prod && wrangler deploy --dry-run --env staging --outdir .wrangler/dry-staging",
+    "dry-run": "wrangler deploy --dry-run --containers-rollout=none --env= --outdir .wrangler/dry-prod && wrangler deploy --dry-run --containers-rollout=none --env staging --outdir .wrangler/dry-staging",
     "tail": "wrangler tail",
     "build": "node build.mjs"
   },

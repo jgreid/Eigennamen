@@ -79,6 +79,33 @@ export class EmulatedRedisClient implements RedisClient {
 
     constructor(readonly store: MemoryRedisStore = new MemoryRedisStore()) {}
 
+    /** In-process: always connected (health checks read it). */
+    readonly isOpen = true;
+
+    ping(): Promise<string> {
+        return Promise.resolve('PONG');
+    }
+
+    /**
+     * INFO memory, for the health and admin routes: the keyspace's serialised
+     * size stands in for used_memory, with no maxmemory (Durable Object storage
+     * is the limit, not RAM).
+     */
+    info(section?: string): Promise<string> {
+        const bytes = JSON.stringify(this.store.snapshot()).length;
+        const human = bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(2)}M` : `${(bytes / 1024).toFixed(2)}K`;
+        const lines = [
+            '# Memory',
+            `used_memory:${bytes}`,
+            `used_memory_human:${human}`,
+            `used_memory_peak:${bytes}`,
+            `used_memory_peak_human:${human}`,
+            'maxmemory:0',
+            'maxmemory_human:0B',
+        ];
+        return Promise.resolve(section && section !== 'memory' ? '' : lines.join('\r\n'));
+    }
+
     /** Wrap a synchronous store call: results resolve, thrown errors reject. */
     run<T>(fn: () => T): Promise<T> {
         try {

@@ -9,15 +9,18 @@ name: Deploy (Cloudflare)
 # Production moves to a `v*` tag at cutover (migration phase 7), as in Trystero.
 #
 # One-time setup (repository settings; nothing here is secret in the tree):
-#   Secrets      CLOUDFLARE_API_TOKEN   (Workers Scripts:Edit, Account Settings:Read;
-#                                        later phases add D1:Edit and Containers)
+#   Secrets      CLOUDFLARE_API_TOKEN   (Workers Scripts:Edit, Containers:Edit,
+#                                        Account Settings:Read; later phases add D1:Edit)
 #                CLOUDFLARE_ACCOUNT_ID
 #   Variables    DEPLOY_ENABLED = true  (the gate: until it is set, every run
 #                                        of this workflow skips instead of failing)
 #   Environments `staging` and `production`, each with the variable
 #                WORKER_URL             (that environment's Worker, e.g.
 #                                        https://eigennamen-staging.<account>.workers.dev),
-#                                        used by the post-deploy health check
+#                                        used by the post-deploy health check and
+#                                        passed to the game server as CORS_ORIGIN
+#   Worker secret ADMIN_PASSWORD per environment (optional; enables /admin):
+#                `npx wrangler secret put ADMIN_PASSWORD --env staging`
 # docs/CLOUDFLARE_MIGRATION.md "First deploy" has the full recipe.
 
 on:
@@ -102,13 +105,16 @@ jobs:
           npm test
 
       - name: Deploy the Worker
+        env:
+          WORKER_URL: ${{ vars.WORKER_URL }}
         run: |
           # `--env=` is the top-level (production) Worker, said explicitly.
           if [ "$TARGET" = production ]; then env_flag='--env='; else env_flag='--env staging'; fi
           version=$(node -p "require('../server/package.json').version")
           npx wrangler deploy $env_flag \
             --var "APP_VERSION:$version" \
-            --var "GIT_SHA:${DEPLOY_SHA::7}"
+            --var "GIT_SHA:${DEPLOY_SHA::7}" \
+            --var "CORS_ORIGIN:${WORKER_URL%/}"
           {
             echo "## Cloudflare deploy"
             echo ""

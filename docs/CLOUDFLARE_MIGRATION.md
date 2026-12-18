@@ -34,17 +34,37 @@ piece by piece.
 
 - **Worker** (`cloudflare/src/index.ts`): serves `server/public/` as static assets with
   the same security headers the Express app sets, answers `/health` with the build
-  identity, serves the REST routes, and hands each WebSocket to the GameServer object.
-- **GameServer Durable Object** (phase 5): the existing socket handlers and services on
-  the emulator. A Durable Object handles one event at a time, but async handlers
+  identity, and sends everything else the Fly server answers (`/socket.io/`, `/api/`,
+  `/admin`, `/health/metrics`, `/metrics`, `/api-docs`) to the GameServer object.
+- **GameServer Durable Object** (phase 5): the existing socket handlers, services and
+  Express app on the emulator. REST requests reach Express through `node:http`
+  (`handleAsNodeRequest`); the admin page document comes from the static assets. The
+  server modules load inside the object's constructor, because they start rate
+  limiters and timers that the runtime forbids at global scope. A Durable Object handles one event at a time, but async handlers
   interleave at their awaits, so `withLock` and WATCH/MULTI keep working as on Redis.
 - **Timers** (phase 5): turn timers keep their in-process timeouts while the object is
-  awake, and an alarm re-arms them (the R84 path) after it is evicted.
-- **Bots and embeddings** (phases 5–6): strategies, personas and the association table
+  awake. Its alarm is always set for the next turn-timer deadline (or key expiry), so
+  an evicted object wakes in time: the constructor's re-arm (the R84 path) fires the
+  past-due timer.
+- **Bots and embeddings** (phases 5–6): strategies, personas, the association table and
+  the committed default-list semantic map (bundled into the Worker, `useSemanticMaps`)
   run in the object. Claude advice calls the Anthropic API with `fetch`
-  (`ANTHROPIC_API_KEY` is a Worker secret). Word embeddings (about 2 GB of vectors, far
-  over a Worker's 128 MB) run in a Cloudflare Container; bots fall back to the
-  association table when it is cold or down.
+  (`ANTHROPIC_API_KEY` is a Worker secret). Word embeddings (the wide numberbatch tier,
+  ~140k vectors and ~550 MB resident, far over a Durable Object's 128 MB) run in a
+  Cloudflare Container, `BotDecider` (`cloudflare/src/botDecider.ts`): the server's own
+  Docker image, built with the same embedding args as `fly.toml`, running the decision
+  service `server/src/bots/deciderServer.ts` (POST `/decide`, GET `/health`). The game
+  server's bot controller asks it first for every bot move and advisor hint
+  (`server/src/bots/remoteDecision.ts`, timeout `BOT_REMOTE_TIMEOUT_MS`, default 5 s) and
+  decides locally with the bundled map and table when it is cold, slow or down. It uses
+  the `durable_object` scheduling policy (the `default` policy is deprecated): the object
+  starts the image wrangler built, as `standard-1` (4 GiB, ½ vCPU), and Cloudflare stops
+  it 15 minutes after the last decision. A cold start answers 503 at once and warms the
+  container in the background (loading the vectors takes tens of seconds), so the first
+  turns after a quiet spell use the fallback. Cost: memory beyond the 25 GiB-hours a
+  month that Workers Paid includes is billed per second, so roughly 4 GiB × the hours
+  bots actually play. Local `wrangler dev` skips the container (`[dev] enable_containers
+  = false`).
 - **History, replays, admin** (phase 6): stay on the emulator keyspace first; D1 later.
 
 ## Deploys
@@ -67,8 +87,9 @@ both environments with `wrangler deploy --dry-run`, so a bundling break fails th
 One-time setup, in order:
 
 1. A Cloudflare account on Workers Paid ($5 a month; Containers need it in phase 5).
-2. An API token (dashboard → My Profile → API Tokens → Custom) with *Workers Scripts: Edit*
-   and *Account Settings: Read* for that account. Store it as the repository secret
+2. An API token (dashboard → My Profile → API Tokens → Custom) with *Workers Scripts: Edit*,
+   *Containers: Edit* (the bot decision container's image is pushed to Cloudflare's
+   registry on every deploy) and *Account Settings: Read* for that account. Store it as the repository secret
    `CLOUDFLARE_API_TOKEN`, and the account id as `CLOUDFLARE_ACCOUNT_ID`.
 3. GitHub environments `staging` and `production`, each with the variable `WORKER_URL`:
    `https://eigennamen-staging.<account>.workers.dev` and
@@ -76,6 +97,16 @@ One-time setup, in order:
    subdomain).
 4. The repository variable `DEPLOY_ENABLED` = `true`. Until it is set, every run of
    `deploy-cloudflare.yml` skips instead of failing.
+5. Optional, for `/admin` and the metrics routes: the Worker secret `ADMIN_PASSWORD`
+   per environment (`npx wrangler secret put ADMIN_PASSWORD --env staging`).
+
+Each deploy builds the decision container's image with Docker on the GitHub runner
+(the runner has Docker; the build downloads the numberbatch model, so a deploy takes a
+few minutes longer than the Worker alone). `npm run dry-run` passes
+`--containers-rollout=none` and needs no Docker.
+
+The deployed game server runs with `NODE_ENV=production` (wrangler.toml) and refuses to
+start without `CORS_ORIGIN`, which the workflow passes from `WORKER_URL`.
 
 The next green CI run on `main` deploys staging. Check it:
 
@@ -105,8 +136,12 @@ multiplayer on and the E2E per-IP limits raised (wrangler `--var`s reach
 `process.env`), then run Playwright with its own server disabled:
 
 ```sh
-npx wrangler dev --port 3000 --var MULTIPLAYER:true --var SOCKET_IP_RATE_LIMIT_MULTIPLIER:50 \
+npx wrangler dev --port 3000 --var MULTIPLAYER:true --var NODE_ENV:development \
+  --var ADMIN_PASSWORD:<any> --var SOCKET_IP_RATE_LIMIT_MULTIPLIER:50 \
   --var GLOBAL_IP_RATE_LIMIT_MAX:5000 --var MAX_CONNECTIONS_PER_IP:500
+ADMIN_PASSWORD=<same> npx playwright test --config <a copy of playwright.config.js without webServer>
 ```
 
-Restart `wrangler dev` after rebuilding the UI bundle; it keeps serving the old asset list.
+Restart `wrangler dev` after rebuilding the UI bundle or changing `build.mjs`; it keeps
+serving the old asset list and bundle. `/api-docs` is the one route that doesn't work on
+the Worker: swagger-ui-express serves its files from disk.

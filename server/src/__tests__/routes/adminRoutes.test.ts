@@ -654,6 +654,50 @@ describe('Admin Routes', () => {
 
             expect(sentPath).toContain('admin.html');
         });
+
+        it('serves the document from the page loader when one is set (Cloudflare)', async () => {
+            const app = createTestApp(TEST_PASSWORD);
+            adminRoutes.setAdminPageLoader(async () => '<!doctype html><title>Admin</title>');
+            try {
+                const res = await request(app)
+                    .get('/admin')
+                    .set('Authorization', createAuthHeader('admin', TEST_PASSWORD))
+                    .expect(200);
+                expect(res.text).toContain('<title>Admin</title>');
+                expect(res.headers['content-type']).toMatch(/html/);
+                expect(res.headers['cache-control']).toBe('no-cache');
+            } finally {
+                adminRoutes.setAdminPageLoader(null);
+            }
+        });
+
+        it('answers ADMIN_PAGE_ERROR when the page loader fails', async () => {
+            const app = createTestApp(TEST_PASSWORD);
+            adminRoutes.setAdminPageLoader(async () => {
+                throw new Error('asset missing');
+            });
+            try {
+                const res = await request(app)
+                    .get('/admin')
+                    .set('Authorization', createAuthHeader('admin', TEST_PASSWORD))
+                    .expect(500);
+                expect(res.body.error.code).toBe('ADMIN_PAGE_ERROR');
+            } finally {
+                adminRoutes.setAdminPageLoader(null);
+            }
+        });
+
+        it('still requires auth before the page loader runs', async () => {
+            const app = createTestApp(TEST_PASSWORD);
+            const loader = jest.fn(async () => 'secret shell');
+            adminRoutes.setAdminPageLoader(loader);
+            try {
+                await request(app).get('/admin').expect(401);
+                expect(loader).not.toHaveBeenCalled();
+            } finally {
+                adminRoutes.setAdminPageLoader(null);
+            }
+        });
     });
 
     describe('Integration scenarios', () => {
