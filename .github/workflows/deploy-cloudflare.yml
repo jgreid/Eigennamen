@@ -55,7 +55,9 @@ jobs:
        (github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.head_branch == 'main'))
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The bot container image is built from scratch on every deploy (npm ci, tsc,
+    # the numberbatch download and bake, ~500 MB push), so allow well over 15 min.
+    timeout-minutes: 40
     environment: ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'staging' }}
     env:
       TARGET: ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'staging' }}
