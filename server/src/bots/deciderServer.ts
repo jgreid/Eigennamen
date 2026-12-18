@@ -21,7 +21,7 @@ import { decideLocally, type DecisionRequest } from './remoteDecision';
 const MAX_BODY_BYTES = 1024 * 1024;
 
 function isDecisionRequest(value: unknown): value is DecisionRequest {
-    if (typeof value !== 'object' || value === null) return false;
+    if (value === null || typeof value !== 'object') return false;
     const v = value as Record<string, unknown>;
     if (v.kind === 'action') {
         return (

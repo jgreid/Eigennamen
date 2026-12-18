@@ -147,7 +147,7 @@ export async function decideLocally(req: DecisionRequest): Promise<BotAction | G
 }
 
 function isBotAction(value: unknown): value is BotAction {
-    if (typeof value !== 'object' || value === null) return false;
+    if (value === null || typeof value !== 'object') return false;
     const v = value as Record<string, unknown>;
     switch (v.kind) {
         case 'clue':
