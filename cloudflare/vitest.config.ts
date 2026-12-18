@@ -8,6 +8,10 @@ export default defineConfig({
     resolve: {
         alias: [
             {
+                find: 'cloudflare:node',
+                replacement: fileURLToPath(new URL('./test/stubs/cloudflareNode.ts', import.meta.url)),
+            },
+            {
                 find: 'cloudflare:workers',
                 replacement: fileURLToPath(new URL('./test/stubs/cloudflareWorkers.ts', import.meta.url)),
             },

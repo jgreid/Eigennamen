@@ -491,12 +491,21 @@ export function getPubSubClients(): PubSubClients {
     return { pubClient, subClient };
 }
 
+/**
+ * The client the health checks talk to: the injected one (the Cloudflare Redis
+ * emulator, which implements isOpen/ping/info) when set, else the real client.
+ */
+function healthClient(): typeof redisClient {
+    return (injectedClient as unknown as typeof redisClient) ?? redisClient;
+}
+
 export async function isRedisHealthy(): Promise<boolean> {
     try {
-        if (!redisClient || !redisClient.isOpen) {
+        const client = healthClient();
+        if (!client || !client.isOpen) {
             return false;
         }
-        await redisClient.ping();
+        await client.ping();
         return true;
     } catch {
         return false;
@@ -505,7 +514,8 @@ export async function isRedisHealthy(): Promise<boolean> {
 
 export async function getRedisMemoryInfo(): Promise<RedisMemoryInfo> {
     try {
-        if (!redisClient || !redisClient.isOpen) {
+        const client = healthClient();
+        if (!client || !client.isOpen) {
             return {
                 mode: usingMemoryMode ? 'memory' : 'redis',
                 used_memory: 0,
@@ -521,7 +531,7 @@ export async function getRedisMemoryInfo(): Promise<RedisMemoryInfo> {
         }
 
         // Get memory info from Redis INFO command (works for both modes)
-        const info = await redisClient.info('memory');
+        const info = await client.info('memory');
         const lines = info.split('\r\n');
         const memoryInfo: Record<string, string> = {};
 

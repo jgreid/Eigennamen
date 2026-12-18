@@ -117,3 +117,25 @@ describe('EmulatedRedisClient', () => {
         expect(calls).toBe(4);
     });
 });
+
+describe('EmulatedRedisClient as the health checks see it', () => {
+    afterEach(() => {
+        require('../../config/redis').useRedisClient(null);
+    });
+
+    it('reports healthy and a memory figure once injected', async () => {
+        const redis = require('../../config/redis');
+        expect(await redis.isRedisHealthy()).toBe(false); // nothing connected yet
+
+        const c = new EmulatedRedisClient();
+        await c.set('room:abc', 'x'.repeat(2048));
+        redis.useRedisClient(c);
+
+        expect(await redis.isRedisHealthy()).toBe(true);
+        const mem = await redis.getRedisMemoryInfo();
+        expect(mem.used_memory).toBeGreaterThan(2048);
+        expect(mem.used_memory_human).toMatch(/K$/);
+        expect(mem.alert).toBeNull();
+        expect(await c.info('server')).toBe('');
+    });
+});

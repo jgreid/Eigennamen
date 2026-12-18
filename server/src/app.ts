@@ -6,7 +6,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import compression from 'compression';
 import path from 'path';
-import { readFileSync, watch } from 'fs';
+import { existsSync, readFileSync, watch } from 'fs';
 
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { apiLimiter, strictLimiter } from './middleware/rateLimit';
@@ -41,7 +41,15 @@ function loadIndexHtml(): void {
         });
     }
 }
-loadIndexHtml();
+// Loaded at startup when the file is there (always, for the Node server). The
+// Cloudflare game server has no public/ directory, and its Worker serves the
+// page itself, so it never reaches indexHtml(); were it to, the read is retried
+// (and its failure logged) at first use instead of at every object start.
+if (existsSync(INDEX_HTML)) loadIndexHtml();
+function indexHtml(): string {
+    if (!INDEX_HTML_CONTENT) loadIndexHtml();
+    return INDEX_HTML_CONTENT;
+}
 
 // Dev-only hot-reload: refresh the cached document when index.html changes on disk.
 // Skipped in production (static at runtime) and under tests (NODE_ENV=test) so the
@@ -283,13 +291,13 @@ app.get('{/*path}.html', (_req: Request, res: Response, next: NextFunction) => {
 });
 app.get('/', (_req: Request, res: Response) => {
     res.set('Cache-Control', 'no-cache');
-    res.type('html').send(INDEX_HTML_CONTENT);
+    res.type('html').send(indexHtml());
 });
 // Explicit /index.html route so the in-memory document is served (with no-cache)
 // rather than letting express.static serve the file from disk.
 app.get('/index.html', (_req: Request, res: Response) => {
     res.set('Cache-Control', 'no-cache');
-    res.type('html').send(INDEX_HTML_CONTENT);
+    res.type('html').send(indexHtml());
 });
 
 // The admin dashboard is served only by the guarded /admin route. Without this,
@@ -425,7 +433,7 @@ app.get('/{*splat}', (req: Request, res: Response, next: NextFunction) => {
         return next();
     }
     res.set('Cache-Control', 'no-cache');
-    res.type('html').send(INDEX_HTML_CONTENT);
+    res.type('html').send(indexHtml());
 });
 
 // Error handling

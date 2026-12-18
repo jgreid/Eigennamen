@@ -1,7 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 
-import { handle, isMultiplayerPath, type Env } from '../src/index.ts';
+import { handle, isGameServerPath, type Env } from '../src/index.ts';
 import { contentSecurityPolicy } from '../src/headers.ts';
 import { healthBody, isHealthPath } from '../src/health.ts';
 
@@ -60,8 +60,8 @@ test('/health rejects writes', async () => {
     assert.equal(res.status, 405);
 });
 
-test('multiplayer paths answer 503 until the room object lands', async () => {
-    for (const path of ['/socket.io/?EIO=4&transport=websocket', '/api/rooms/ABCD']) {
+test('multiplayer paths answer 503 while MULTIPLAYER is off', async () => {
+    for (const path of ['/socket.io/?EIO=4&transport=websocket', '/api/rooms/ABCD', '/admin', '/admin.html']) {
         const env = makeEnv();
         const res = await handle(new Request(`https://e.example${path}`), env);
         assert.equal(res.status, 503, path);
@@ -69,8 +69,11 @@ test('multiplayer paths answer 503 until the room object lands', async () => {
         assert.equal(body.error, 'MULTIPLAYER_NOT_AVAILABLE');
         assert.deepEqual(env.assetRequests, []);
     }
-    assert.ok(!isMultiplayerPath('/apiary.html'));
-    assert.ok(!isMultiplayerPath('/socket.io.min.js'));
+    assert.ok(!isGameServerPath('/apiary.html'));
+    assert.ok(!isGameServerPath('/socket.io.min.js'));
+    assert.ok(!isGameServerPath('/administrator.png'));
+    assert.ok(!isGameServerPath('/health'));
+    assert.ok(isGameServerPath('/health/metrics/prometheus'));
 });
 
 test('assets are served with the production security headers', async () => {
@@ -132,10 +135,26 @@ test('/socket.io/ goes to the GameServer object only when MULTIPLAYER is on', as
     const on = await handle(req(), makeEnv({ GAME_SERVER: namespace, MULTIPLAYER: 'true' }));
     assert.equal(await on.text(), 'from object');
     assert.deepEqual(forwarded, ['global /socket.io/']);
-    // REST stays unavailable until it is served by the Worker.
-    const api = await handle(
-        new Request('https://eigennamen.example/api/rooms'),
+    // The REST, admin and metrics routes go to the same object.
+    for (const path of [
+        '/api/rooms',
+        '/admin',
+        '/admin/api/stats',
+        '/admin.html',
+        '/health/metrics',
+        '/metrics',
+        '/api-docs/',
+    ]) {
+        const res = await handle(
+            new Request(`https://eigennamen.example${path}`),
+            makeEnv({ GAME_SERVER: namespace, MULTIPLAYER: 'true' })
+        );
+        assert.equal(await res.text(), 'from object', path);
+    }
+    // The Worker keeps answering its own health probes.
+    const health = await handle(
+        new Request('https://eigennamen.example/health/ready'),
         makeEnv({ GAME_SERVER: namespace, MULTIPLAYER: 'true' })
     );
-    assert.equal(api.status, 503);
+    assert.equal(((await health.json()) as { runtime: string }).runtime, 'cloudflare');
 });

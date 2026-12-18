@@ -513,3 +513,39 @@ describe('Express Application - Fly.io Environment', () => {
 
 // Module scope (not a global script) so tsconfig.test.json type-checks each file in isolation.
 export {};
+
+describe('Express Application - no public/ at startup (Cloudflare game server)', () => {
+    afterEach(() => {
+        jest.dontMock('fs');
+        jest.resetModules();
+    });
+
+    it('skips the startup read and reads index.html at first use instead', async () => {
+        jest.resetModules();
+        process.env.NODE_ENV = 'test';
+        process.env.CORS_ORIGIN = 'http://localhost:3000';
+        const realFs = jest.requireActual('fs');
+        const isIndex = (p: unknown) => String(p).endsWith('index.html');
+        const indexReads = jest.fn();
+        jest.doMock('fs', () => ({
+            ...realFs,
+            existsSync: jest.fn((p: string) => (isIndex(p) ? false : realFs.existsSync(p))),
+            readFileSync: jest.fn((p: string, ...rest: unknown[]) => {
+                if (!isIndex(p)) return realFs.readFileSync(p, ...rest);
+                indexReads();
+                return '<!doctype html><title>late</title>';
+            }),
+        }));
+        const logger = require('../../utils/logger');
+        const app = require('../../app');
+
+        expect(indexReads).not.toHaveBeenCalled();
+        expect(logger.error).not.toHaveBeenCalled();
+
+        const res = await request(app).get('/').expect(200);
+        expect(res.text).toContain('<title>late</title>');
+        expect(indexReads).toHaveBeenCalledTimes(1);
+        await request(app).get('/index.html').expect(200);
+        expect(indexReads).toHaveBeenCalledTimes(1);
+    });
+});

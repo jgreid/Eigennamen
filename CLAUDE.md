@@ -102,9 +102,12 @@ npm run bots:train          # headless self-play
 | `types/` | shared types; `socket-events.ts` is stale (backlog R31), so trust the Zod schemas and emit sites |
 | `__tests__/` | Jest; `helpers/mocks.ts` and `helpers/mockRedisSetup.ts` hold the shared mocks |
 
-`cloudflare/` (repo root): the Worker (`src/index.ts`, `headers.ts`, `health.ts`),
-`wrangler.toml` (production + `staging`), esbuild bundle (`build.mjs`: logger shim, Lua
-inlined by `bundleHelpers.mjs`), vitest tests in `test/`.
+`cloudflare/` (repo root): the Worker (`src/index.ts`, `headers.ts`, `health.ts`) and
+the `GameServer` Durable Object (`src/gameServer.ts`: Socket.io and the Express app on the
+emulator), `wrangler.toml` (production + `staging`), esbuild bundle (`build.mjs`: logger
+shim, Lua inlined and `__dirname` defined by `bundleHelpers.mjs`), vitest tests in `test/`.
+Server code must not start timers or rate limiters only at module load expecting
+`public/` on disk: on Cloudflare there is no filesystem (the Worker serves `public/`).
 
 Repo root: `docs/`, `scripts/` (dev, Fly, embeddings, maps), `fly.toml`,
 `docker-compose.yml` (run compose and `fly` from the repo root, not `server/`),

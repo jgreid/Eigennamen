@@ -66,6 +66,18 @@ export function stripCjsInterop(source) {
     return source.replace(CJS_INTEROP, '');
 }
 
+// A few server modules build paths from `__dirname` (public/ for the Express
+// app and the admin page), which an ES module does not have. The Worker gives
+// each such module the directory it would have under /bundle, the runtime's
+// read-only module tree: the paths stay well-formed and the reads behind them
+// fail softly (the Worker serves public/ as static assets instead).
+const REPO_ROOT = path.resolve(here, '..');
+export function defineDirname(source, file) {
+    if (!/\b__dirname\b/.test(source)) return source;
+    const dir = path.posix.join('/bundle', path.relative(REPO_ROOT, path.dirname(file)).split(path.sep).join('/'));
+    return `const __dirname = ${JSON.stringify(dir)};\n${source}`;
+}
+
 /** esbuild plugin: logger shim, Lua inlining and CommonJS-interop stripping for server sources. */
 export const serverSourcesEsbuild = {
     name: 'server-sources',
@@ -77,6 +89,7 @@ export const serverSourcesEsbuild = {
             let contents = await fs.promises.readFile(args.path, 'utf8');
             if (SCRIPTS_INDEX.test(args.path)) contents = inlineLuaSource(contents, path.dirname(args.path));
             if (contents.includes('module.exports')) contents = stripCjsInterop(contents);
+            contents = defineDirname(contents, args.path);
             return { contents, loader: 'ts' };
         });
     },

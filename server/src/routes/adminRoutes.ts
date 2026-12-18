@@ -117,18 +117,40 @@ router.use(basicAuth);
 /**
  * GET /admin - Serve the admin dashboard HTML page
  */
+function adminPageError(res: Response, err: unknown): void {
+    logger.error('Failed to serve admin.html', { error: err instanceof Error ? err.message : String(err) });
+    res.status(500).json({
+        error: {
+            code: 'ADMIN_PAGE_ERROR',
+            message: 'Failed to load admin dashboard',
+        },
+    });
+}
+
+/**
+ * Where the dashboard document comes from when there is no filesystem: the
+ * Cloudflare Durable Object reads it from the Worker's static assets. Unset
+ * (Node), it is sent from public/ on disk.
+ */
+let adminPageLoader: (() => Promise<string>) | null = null;
+export function setAdminPageLoader(loader: (() => Promise<string>) | null): void {
+    adminPageLoader = loader;
+}
+
 router.get('/', (_req: Request, res: Response) => {
+    if (adminPageLoader) {
+        adminPageLoader().then(
+            (html) => {
+                res.set('Cache-Control', 'no-cache');
+                res.type('html').send(html);
+            },
+            (err: unknown) => adminPageError(res, err)
+        );
+        return;
+    }
     const adminHtmlPath = path.join(__dirname, '../../public/admin.html');
     res.sendFile(adminHtmlPath, (err?: Error | null) => {
-        if (err) {
-            logger.error('Failed to serve admin.html', { error: err.message });
-            res.status(500).json({
-                error: {
-                    code: 'ADMIN_PAGE_ERROR',
-                    message: 'Failed to load admin dashboard',
-                },
-            });
-        }
+        if (err) adminPageError(res, err);
     });
 });
 
@@ -144,3 +166,4 @@ export default router;
 module.exports = router;
 module.exports.default = router;
 module.exports.basicAuth = basicAuth;
+module.exports.setAdminPageLoader = setAdminPageLoader;

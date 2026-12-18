@@ -1,8 +1,10 @@
 # Eigennamen on Cloudflare Workers (migration in progress: docs/CLOUDFLARE_MIGRATION.md).
 #
 # One Worker serves the game UI from ../server/public as static assets, answers
-# /health with the build identity, and routes /socket.io/ to the GameServer
-# Durable Object (staging and local dev only until cutover; MULTIPLAYER below).
+# /health with the build identity, and routes the multiplayer server's paths
+# (/socket.io/, /api/, /admin, /health/metrics, /metrics, /api-docs) to the
+# GameServer Durable Object (staging and local dev only until cutover;
+# MULTIPLAYER below).
 # The Fly.io app keeps serving players until cutover.
 #
 # Deploy: .github/workflows/deploy-cloudflare.yml deploys `--env staging` after
@@ -40,6 +42,11 @@ not_found_handling = "single-page-application"
 
 [vars]
 ENVIRONMENT = "production"
+# The game server's own mode (strict CSP, HSTS, websocket-only, admin-gated
+# metrics). It refuses to start without CORS_ORIGIN, which the deploy workflow
+# passes as `--var CORS_ORIGIN:<WORKER_URL>`; `npm run dev:multiplayer` runs it
+# as development instead.
+NODE_ENV = "production"
 # Multiplayer on Cloudflare stays off in production until cutover (R97).
 MULTIPLAYER = "false"
 
@@ -63,6 +70,7 @@ name = "eigennamen-staging"
 
 [env.staging.vars]
 ENVIRONMENT = "staging"
+NODE_ENV = "production"
 MULTIPLAYER = "true"
 
 [[env.staging.durable_objects.bindings]]
