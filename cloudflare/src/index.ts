@@ -37,7 +37,7 @@ export interface Env {
 }
 
 /** The Worker answers this itself (not the game server): the bot container's status. */
-export const BOTS_STATUS_PATH = '/health/bots';
+const BOTS_STATUS_PATH = '/health/bots';
 
 /** All rooms share one GameServer object in stage A. */
 const GAME_SERVER_NAME = 'global';

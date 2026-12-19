@@ -182,3 +182,11 @@ test('/health/bots is answered from the bot decider object, whatever MULTIPLAYER
     const unbound = await handle(new Request('https://e.example/health/bots'), makeEnv());
     assert.deepEqual(await unbound.json(), { bound: false });
 });
+
+test('the entry module exports only functions, classes and the handler (workerd refuses anything else)', async () => {
+    const entry = await import('../src/index.ts');
+    for (const [name, value] of Object.entries(entry)) {
+        if (name === 'default') continue;
+        assert.equal(typeof value, 'function', `export ${name} must be a function or class`);
+    }
+});
