@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { MemoryRedisStore } from '../../server/src/redisEmulator/store';
-import { forNodeServer, nextTimerDeadline, nextWake } from '../src/gameServer';
+import { PAST_DUE_RECHECK_MS, forNodeServer, nextTimerDeadline, nextWake } from '../src/gameServer';
 // @ts-expect-error plain ESM helper, no type declarations
 import { defineDirname } from '../bundleHelpers.mjs';
 
@@ -58,6 +58,16 @@ describe('nextWake', () => {
         const store = new MemoryRedisStore();
         store.set('timer:x', timer(NOW + 90_000));
         expect(nextWake(store, NOW)).toBe(NOW + 90_000);
+    });
+
+    it('checks back later on a past-due timer instead of re-firing the alarm at once', () => {
+        // An alarm set in the past fires immediately; a timer key that outlived its
+        // deadline (its expiry callback failed) would spin the alarm in a loop.
+        const store = new MemoryRedisStore(() => NOW);
+        store.set('timer:x', timer(NOW - 1_000));
+        expect(nextWake(store, NOW)).toBe(NOW + PAST_DUE_RECHECK_MS);
+        store.set('timer:x', timer(NOW));
+        expect(nextWake(store, NOW)).toBe(NOW + PAST_DUE_RECHECK_MS);
     });
 });
 

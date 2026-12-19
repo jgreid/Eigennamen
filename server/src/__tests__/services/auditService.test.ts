@@ -702,6 +702,30 @@ describe('Audit Service', () => {
             expect(mockRedis.lTrim).toHaveBeenCalledWith(expect.any(String), 0, 9999);
         });
 
+        it('lets AUDIT_MAX_LOGS_PER_CATEGORY lower the cap (Cloudflare) but never raise it', () => {
+            const { auditMaxLogsPerCategory } = require('../../services/auditService');
+            expect(auditMaxLogsPerCategory(undefined)).toBe(10000);
+            expect(auditMaxLogsPerCategory('500')).toBe(500);
+            expect(auditMaxLogsPerCategory('50000')).toBe(10000);
+            for (const bad of ['', '0', '-5', '2.5', 'lots']) expect(auditMaxLogsPerCategory(bad)).toBe(10000);
+        });
+
+        it('trims to AUDIT_MAX_LOGS_PER_CATEGORY when it is set', async () => {
+            const saved = process.env.AUDIT_MAX_LOGS_PER_CATEGORY;
+            process.env.AUDIT_MAX_LOGS_PER_CATEGORY = '500';
+            try {
+                await jest.isolateModulesAsync(async () => {
+                    const isolated = require('../../services/auditService');
+                    await isolated.logAuditEvent(isolated.AUDIT_EVENTS.ADMIN_LOGIN, {});
+                });
+                expect(mockRedis.lTrim).toHaveBeenCalledWith('audit:admin', 0, 499);
+                expect(mockRedis.lTrim).toHaveBeenCalledWith('audit:log', 0, 499);
+            } finally {
+                if (saved === undefined) delete process.env.AUDIT_MAX_LOGS_PER_CATEGORY;
+                else process.env.AUDIT_MAX_LOGS_PER_CATEGORY = saved;
+            }
+        });
+
         it('should set TTL on audit log keys', async () => {
             await logAuditEvent(AUDIT_EVENTS.ROOM_CREATED, {});
 

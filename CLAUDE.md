@@ -262,6 +262,8 @@ that has a regression test; the ids point into the frozen ledgers.
 | `BOT_EMBEDDINGS_PATH` | Vectors file; auto-detected, `off` forces the association table. |
 | `BOT_SEMANTIC_MAPS_DIR` | Prepared maps for custom word lists (`docs/BOT_SEMANTIC_MAPS.md`). |
 | `BOT_LLM_MODEL`, `BOT_LLM_MODEL_SPYMASTER`, `BOT_LLM_MODEL_CLICKER`, `BOT_LLM_TIMEOUT_MS`, `BOT_LLM_EFFORT`, `ANTHROPIC_API_KEY` | Opt-in LLM advice; any model var enables it (`docs/BOT_LLM.md`). `fly.toml` names `claude-haiku-5-5`, so production goes live once the `ANTHROPIC_API_KEY` secret is set. |
+| `AUDIT_MAX_LOGS_PER_CATEGORY` | Audit entries kept per list (default and max 10000). Cloudflare sets 500: each list is one Durable Object storage value rewritten on every event. |
+| `PUBLIC_ORIGINS` | Cloudflare only (`wrangler.toml`): the custom domains players use, accepted on top of the deploy's `CORS_ORIGIN` (WORKER_URL). Keep it in step with `routes` (`test/wranglerConfig.test.ts`). |
 | `BOT_REMOTE_TIMEOUT_MS` | Cloudflare only: how long a bot waits for the embeddings decision container (`bots/remoteDecision.ts`, default 5000) before deciding locally. |
 
 `BOT_EMBEDDINGS_WIDE` / `BOT_EMBEDDINGS_MODEL` are Docker build args (see `fly.toml`),

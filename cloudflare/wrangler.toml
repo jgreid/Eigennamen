@@ -58,6 +58,13 @@ NODE_ENV = "production"
 BOT_LLM_MODEL = "claude-haiku-5-5"
 # Rooms on Cloudflare (R97 cutover: the Fly app no longer serves players).
 MULTIPLAYER = "true"
+# Every custom domain in `routes` above, as an origin. The game server accepts
+# sockets from these on top of the deploy's CORS_ORIGIN (WORKER_URL), so the
+# players' address works even when that variable names another URL
+# (test/wranglerConfig.test.ts keeps this in step with `routes`).
+PUBLIC_ORIGINS = "https://eigennamen.tearsinrain.ai"
+# Each audit list is one storage value rewritten on every event; keep it small.
+AUDIT_MAX_LOGS_PER_CATEGORY = "500"
 
 
 # Stage A: one GameServer object runs the existing multiplayer server
@@ -117,6 +124,7 @@ ENVIRONMENT = "staging"
 NODE_ENV = "production"
 BOT_LLM_MODEL = "claude-haiku-5-5"
 MULTIPLAYER = "true"
+AUDIT_MAX_LOGS_PER_CATEGORY = "500"
 
 [[env.staging.durable_objects.bindings]]
 name = "GAME_SERVER"

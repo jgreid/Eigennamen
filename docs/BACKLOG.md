@@ -123,6 +123,22 @@ splits rooms into their own objects, which also makes the section 5 items moot.
 | R97 | 7 | Staging soak, production on a `v*` tag, domain switch, then remove Fly, Upstash and Fly-only code and docs (needs Jeff's go-ahead) | in progress: Jeff's go-ahead 2026-12-19; production turned on at https://eigennamen.tearsinrain.ai (custom domain), deployed by a release; Fly's deploy is manual-only. Left: first production release, Fly scaled to zero, then removing Fly, Upstash and Fly-only code and docs |
 | R98 | 8 | Split into one Durable Object per room; retire the emulator layer piece by piece | open |
 
+Adversarial review of the Cloudflare port (2026-12-19, after the v5.12.0 cutover):
+
+| Id | Sev | Item | Status |
+| -- | --- | ---- | ------ |
+| R99 | H | Production refused every socket from eigennamen.tearsinrain.ai: the game server's only allowed origin was the deploy's `WORKER_URL`, which still named workers.dev | done (this PR): `PUBLIC_ORIGINS` in `wrangler.toml` (kept in step with `routes` by `test/wranglerConfig.test.ts`) is added to `CORS_ORIGIN` in the GameServer constructor, so the custom domain is accepted whatever `WORKER_URL` says |
+| R100 | M | The post-deploy check only read `/health`, which the Worker answers itself: a game server that fails to start or refuses the page's origin deployed green | done (this PR): `cloudflare/scripts/smoke.mjs` also checks a REST answer from the object and a Socket.io CONNECT with `Origin` set, for `WORKER_URL` and every `PUBLIC_ORIGINS` entry |
+| R101 | M | Audit lists are single storage values rewritten on every push/trim/expire; at the 10,000-entry cap each refused socket (unauthenticated, repeatable) serialized and wrote ~20 MB on the one object hosting every room | done (this PR): `AUDIT_MAX_LOGS_PER_CATEGORY` (can only lower the cap), 500 on Cloudflare (`auditService.test.ts`) |
+| R102 | L | A turn-timer key that outlived its deadline (failed expiry callback) made the alarm re-fire immediately in a loop until the stale sweep or TTL removed it | done (this PR): a past-due deadline is re-checked `PAST_DUE_RECHECK_MS` later (`gameServer.test.ts`) |
+| R103 | L | When the GameServer or BotDecider object threw (restart, reset, overload) the Worker returned the runtime's HTML error page | done (this PR): JSON 503 `GAME_SERVER_UNAVAILABLE` / `BOT_DECIDER_UNAVAILABLE`, `retryable: true` (`worker.test.ts`) |
+| R104 | M | Write-through flushes after every Redis command, so a game action writes the same keys several times and each list/zset push rewrites the whole value; `info()` (health, admin) serializes the entire keyspace. Coalesce to one flush per event (keeping the output-gate guarantee) and size `info()` incrementally | open |
+| R105 | M | `/health/ready` is the Worker's own answer and stays green when the GameServer object cannot start; uptime monitors can't see an outage. Forward it to the object (with a short timeout) when MULTIPLAYER is on | open |
+| R106 | L | A missing static file with an extension (`/js/missing.js`) gets the SPA page with HTTP 200 (`not_found_handling`), which a stale cached page then fails to run under `nosniff`; answer 404 for asset-like paths | open |
+| R107 | L | Per-IP limits (connections, auth failures, REST) key on the full address; on IPv6 one client controls a whole /64. Key IPv6 by its /64 prefix | open |
+| R108 | L | The emulator's WATCH set is shared by every concurrent operation in the object (like R18's remaining `updatePlayer` fallback on Redis); retire that fallback or scope WATCH per call | open |
+| R109 | L | `/api-docs` loads its HTML but swagger-ui reads its assets from disk, which the object doesn't have; bundle them, serve from the Worker's assets, or drop the route on Cloudflare | open |
+
 ## 6. Product ideas
 
 Prioritised in [REVIEW_2026-09.md §4.2](REVIEW_2026-09.md) and

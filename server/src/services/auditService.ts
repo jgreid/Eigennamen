@@ -101,8 +101,19 @@ export type AuditEventType = (typeof AUDIT_EVENTS)[keyof typeof AUDIT_EVENTS];
 // Audit log retention (7 days)
 const AUDIT_LOG_TTL = 7 * 24 * 60 * 60;
 
-// Maximum audit logs per category
-const MAX_LOGS_PER_CATEGORY = 10000;
+// Maximum audit logs per category. AUDIT_MAX_LOGS_PER_CATEGORY lowers it: on
+// Cloudflare each list is ONE Durable Object storage value, rewritten in full on
+// every push, trim and expire, so a 10,000-entry list (~3.5 MB) made each refused
+// socket (an unauthenticated, repeatable event) serialize and write ~20 MB on
+// the one object that hosts every room.
+const DEFAULT_MAX_LOGS_PER_CATEGORY = 10000;
+
+export function auditMaxLogsPerCategory(raw: string | undefined = process.env['AUDIT_MAX_LOGS_PER_CATEGORY']): number {
+    const n = Number(raw);
+    return Number.isInteger(n) && n > 0 ? Math.min(n, DEFAULT_MAX_LOGS_PER_CATEGORY) : DEFAULT_MAX_LOGS_PER_CATEGORY;
+}
+
+const MAX_LOGS_PER_CATEGORY = auditMaxLogsPerCategory();
 
 // Redis keys for audit logs
 const AUDIT_KEY_PREFIX = 'audit';
