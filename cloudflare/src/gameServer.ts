@@ -34,7 +34,7 @@ import { handleAsNodeRequest } from 'cloudflare:node';
 import { createServer, type Server as HttpServer } from 'node:http';
 
 import type { EdgeGameServer } from '../../server/src/edgeSocket/gameServer';
-import { containerDecider, type DeciderNamespace } from './botDecider';
+import { containerDecider, containerWaker, type DeciderNamespace } from './botDecider';
 import type { EntryStorage } from '../../server/src/redisEmulator/persistence';
 import type { MemoryRedisStore } from '../../server/src/redisEmulator/store';
 
@@ -131,7 +131,9 @@ export class GameServer extends DurableObject<GameServerEnv> {
             // The committed default-list map, which the Fly image reads from disk.
             useSemanticMaps([defaultMap]);
             // Bot decisions with embeddings, in the container, when it is bound.
-            if (env.BOT_DECIDER) setRemoteBotDecider(containerDecider(env.BOT_DECIDER));
+            if (env.BOT_DECIDER) {
+                setRemoteBotDecider(containerDecider(env.BOT_DECIDER), containerWaker(env.BOT_DECIDER));
+            }
             const storage = ctx.storage as unknown as EntryStorage;
             const store = await loadStore(storage);
             setAdminPageLoader(() => this.asset('/admin.html'));

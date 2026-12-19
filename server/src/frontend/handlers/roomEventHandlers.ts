@@ -1,6 +1,6 @@
 import { isRoomSetupQuiet } from '../roomReady.js';
 import { state } from '../state.js';
-import { showToast } from '../ui.js';
+import { showToast, dismissToast } from '../ui.js';
 import { t } from '../i18n.js';
 import { updateRoleBanner, updateControls, revertAndClearRoleChange } from '../roles.js';
 import { renderBoard, flushPendingBotSuggestion } from '../board.js';
@@ -38,6 +38,9 @@ import type {
 import { updateSpectatorCount, updateRoomStats } from '../multiplayerUI.js';
 import { getClient } from '../clientAccessor.js';
 import { handleTimerStopped } from '../timer.js';
+
+/** How long the "smart bots are waking" notice stays up unless they wake sooner. */
+const SMART_BOTS_WAKING_TOAST_MS = 5 * 60 * 1000;
 
 /**
  * Sync team names from room settings into local state.
@@ -82,6 +85,7 @@ export function registerRoomHandlers(): void {
     });
 
     // Room warnings (non-fatal issues like stale stats)
+    let smartBotsWakingToast: HTMLDivElement | null = null;
     EigennamenClient.on('roomWarning', (data: RoomWarningData) => {
         if (data.code === 'STATS_STALE') {
             // Auto-request resync to get fresh data
@@ -94,6 +98,21 @@ export function registerRoomHandlers(): void {
             // (docs/HARDENING_PLAN.md P1-6) — this must actually reach the
             // player, not just the server log, or the turn flip looks unexplained.
             showToast(t('multiplayer.botStalled', { team: data.team ?? '' }), 'warning');
+        } else if (data.code === 'SMART_BOTS_WAKING') {
+            // The embeddings bots are cold-starting (Cloudflare container), so bots
+            // give simpler clues for a minute or two. Keep the notice up until the
+            // server says they are awake.
+            if (!smartBotsWakingToast?.isConnected) {
+                smartBotsWakingToast = showToast(
+                    t('multiplayer.smartBotsWaking'),
+                    'warning',
+                    SMART_BOTS_WAKING_TOAST_MS
+                );
+            }
+        } else if (data.code === 'SMART_BOTS_READY') {
+            if (smartBotsWakingToast) dismissToast(smartBotsWakingToast);
+            smartBotsWakingToast = null;
+            showToast(t('multiplayer.smartBotsReady'), 'success');
         } else if (data.code === 'BOT_SEAT_RECLAIMED') {
             // A reconnecting human evicted a bot that was standing in on their
             // seat (docs/HARDENING_PLAN.md P1-7) — surface why the bot vanished.

@@ -100,6 +100,16 @@ export class BotDecider extends DurableObject<object> {
             return Response.json(this.status(container));
         }
         if (!container) return unavailable('no container bound');
+        if (url.pathname === '/wake') {
+            // Answers whether decisions are ready now, starting the container if not; it never
+            // counts as a cold answer, so the status page still measures real bot traffic.
+            const ready = this.ready && container.running;
+            if (!ready) {
+                this.ready = false;
+                this.warm(container);
+            }
+            return Response.json({ ready });
+        }
         if (!this.ready || !container.running) {
             this.ready = false;
             this.stats.coldAnswers++;
@@ -237,5 +247,16 @@ export function containerDecider(ns: DeciderNamespace): (request: DecisionReques
         );
         if (!res.ok) throw new Error(`decider answered HTTP ${res.status}`);
         return res.json();
+    };
+}
+
+/** Starts the container if it is asleep; resolves true when decisions are ready now. */
+export function containerWaker(ns: DeciderNamespace): () => Promise<boolean> {
+    return async () => {
+        const stub = ns.get(ns.idFromName(DECIDER_NAME));
+        const res = await stub.fetch(new Request('http://decider/wake', { method: 'POST' }));
+        if (!res.ok) throw new Error(`decider wake answered HTTP ${res.status}`);
+        const body = (await res.json()) as { ready?: unknown };
+        return body.ready === true;
     };
 }

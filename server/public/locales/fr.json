@@ -201,6 +201,8 @@
     "youAreHost": "Vous êtes maintenant l'hôte !",
     "newHost": "{{name}} est maintenant l'hôte",
     "botStalled": "Un bot de l'équipe {{team}} est resté bloqué, son tour a donc été terminé automatiquement",
+    "smartBotsWaking": "Les bots malins se réveillent encore ; leurs indices seront plus simples pendant une minute ou deux",
+    "smartBotsReady": "Les bots malins sont réveillés",
     "botSeatReclaimed": "Content de vous revoir ! Un bot qui couvrait votre place dans l'équipe {{team}} a été retiré",
     "seatTakenOnReconnect": "{{name}} est de retour, mais {{holder}} occupe désormais le poste {{role}} de l'équipe {{team}}. {{name}} a quitté ce poste",
     "serverShutdown": "Le serveur redémarre pour une mise à jour. Cette partie ne peut pas être reprise — vous serez ramené à l'écran d'accueil.",
