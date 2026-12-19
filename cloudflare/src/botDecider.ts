@@ -41,9 +41,39 @@ export const DECIDER_ENTRYPOINT = ['node', 'dist/bots/deciderServer.js'];
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** What GET /status reports (the Worker serves it at /health/bots). */
+export interface DeciderStatus {
+    bound: boolean;
+    running: boolean;
+    ready: boolean;
+    warming: boolean;
+    starts: number;
+    lastStartAt: string | null;
+    lastReadyAt: string | null;
+    /** How long the last start took to pass the readiness check. */
+    lastWarmMs: number | null;
+    lastError: string | null;
+    lastErrorAt: string | null;
+    decisions: number;
+    /** Requests answered 503 because the container was cold or warming. */
+    coldAnswers: number;
+    failures: number;
+}
+
 export class BotDecider extends DurableObject<object> {
     private ready = false;
     private starting: Promise<void> | undefined;
+    private stats = {
+        starts: 0,
+        lastStartAt: null as number | null,
+        lastReadyAt: null as number | null,
+        lastWarmMs: null as number | null,
+        lastError: null as string | null,
+        lastErrorAt: null as number | null,
+        decisions: 0,
+        coldAnswers: 0,
+        failures: 0,
+    };
 
     constructor(ctx: DurableObjectState, env: object) {
         super(ctx, env);
@@ -56,36 +86,78 @@ export class BotDecider extends DurableObject<object> {
 
     override async fetch(request: Request): Promise<Response> {
         const container = this.ctx.container;
+        const url = new URL(request.url);
+        if (url.pathname === '/status') {
+            return Response.json(this.status(container));
+        }
         if (!container) return unavailable('no container bound');
         if (!this.ready || !container.running) {
             this.ready = false;
+            this.stats.coldAnswers++;
             this.warm(container);
             return unavailable('warming up');
         }
-        const url = new URL(request.url);
         url.protocol = 'http:';
         url.host = 'container';
         const forwarded = new Request(url, request);
         forwarded.headers.delete('host');
         try {
-            return await container.getTcpPort(DECIDER_PORT).fetch(forwarded);
+            const res = await container.getTcpPort(DECIDER_PORT).fetch(forwarded);
+            if (res.ok) this.stats.decisions++;
+            else this.recordError(`decision answered HTTP ${res.status}`);
+            return res;
         } catch (error) {
             // The container went away under us: the next request starts it again.
             this.ready = false;
+            this.recordError(`unreachable: ${String(error)}`);
             console.warn('bot decider unreachable', String(error));
             return unavailable('unreachable');
         }
     }
 
+    private recordError(message: string): void {
+        this.stats.failures++;
+        this.stats.lastError = message;
+        this.stats.lastErrorAt = Date.now();
+    }
+
+    private status(container: Container | undefined): DeciderStatus {
+        const iso = (t: number | null) => (t === null ? null : new Date(t).toISOString());
+        const st = this.stats;
+        return {
+            bound: Boolean(container),
+            running: Boolean(container?.running),
+            ready: this.ready && Boolean(container?.running),
+            warming: this.starting !== undefined,
+            starts: st.starts,
+            lastStartAt: iso(st.lastStartAt),
+            lastReadyAt: iso(st.lastReadyAt),
+            lastWarmMs: st.lastWarmMs,
+            lastError: st.lastError,
+            lastErrorAt: iso(st.lastErrorAt),
+            decisions: st.decisions,
+            coldAnswers: st.coldAnswers,
+            failures: st.failures,
+        };
+    }
+
     /** Start the container (if needed) and poll until it reports ready; shared by concurrent requests. */
     private warm(container: Container): void {
         if (this.starting) return;
+        const begun = Date.now();
+        this.stats.lastStartAt = begun;
         this.starting = this.startAndWaitUntilReady(container)
             .then(() => {
                 this.ready = true;
+                this.stats.lastReadyAt = Date.now();
+                this.stats.lastWarmMs = Date.now() - begun;
+                console.log(`bot decider ready after ${Date.now() - begun}ms`);
             })
             .catch((error: unknown) => {
-                console.warn('bot decider failed to start', String(error));
+                const cause =
+                    error instanceof Error && error.cause !== undefined ? `; cause: ${String(error.cause)}` : '';
+                this.recordError(`start failed: ${String(error)}${cause}`);
+                console.warn('bot decider failed to start', String(error) + cause);
             })
             .finally(() => {
                 this.starting = undefined;
@@ -95,6 +167,7 @@ export class BotDecider extends DurableObject<object> {
 
     private async startAndWaitUntilReady(container: Container): Promise<void> {
         if (!container.running) {
+            this.stats.starts++;
             container.start({
                 image: container.images.base,
                 instance: DECIDER_INSTANCE,

@@ -158,3 +158,27 @@ test('/socket.io/ goes to the GameServer object only when MULTIPLAYER is on', as
     );
     assert.equal(((await health.json()) as { runtime: string }).runtime, 'cloudflare');
 });
+
+test('/health/bots is answered from the bot decider object, whatever MULTIPLAYER says', async () => {
+    const seen: string[] = [];
+    const namespace = {
+        idFromName: (name: string) => name,
+        get: () => ({
+            async fetch(request: Request): Promise<Response> {
+                seen.push(new URL(request.url).pathname);
+                return Response.json({ bound: true, ready: false });
+            },
+        }),
+    } as unknown as DurableObjectNamespace;
+    const res = await handle(
+        new Request('https://e.example/health/bots'),
+        makeEnv({ BOT_DECIDER: namespace, MULTIPLAYER: 'false' })
+    );
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { bound: true, ready: false });
+    assert.deepEqual(seen, ['/status']);
+    assert.equal(res.headers.get('Cache-Control'), 'no-store');
+
+    const unbound = await handle(new Request('https://e.example/health/bots'), makeEnv());
+    assert.deepEqual(await unbound.json(), { bound: false });
+});

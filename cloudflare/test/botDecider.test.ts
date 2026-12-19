@@ -117,6 +117,48 @@ describe('BotDecider (R96)', () => {
     });
 });
 
+describe('BotDecider status (/health/bots)', () => {
+    const status = async (decider: BotDecider) =>
+        (await (await decider.fetch(new Request('http://decider/status'))).json()) as Record<string, unknown>;
+
+    it('reports cold, then warming, then ready with counts, without starting anything itself', async () => {
+        const { container } = fakeContainer();
+        const { ctx, pending } = fakeCtx(container);
+        const decider = new BotDecider(ctx as unknown as DurableObjectState, {});
+
+        expect(await status(decider)).toMatchObject({ bound: true, running: false, ready: false, starts: 0 });
+        expect(container.start).not.toHaveBeenCalled();
+
+        await decider.fetch(decideRequest());
+        expect(await status(decider)).toMatchObject({ warming: true, starts: 1, coldAnswers: 1 });
+        await Promise.all(pending);
+        await decider.fetch(decideRequest());
+        const ready = await status(decider);
+        expect(ready).toMatchObject({ ready: true, warming: false, decisions: 1, failures: 0, lastError: null });
+        expect(typeof ready.lastWarmMs).toBe('number');
+    });
+
+    it('records why a start failed', async () => {
+        const { container, state } = fakeContainer(503); // never reports ready
+        container.start.mockImplementation(() => {
+            state.running = false; // exits at once
+        });
+        const { ctx, pending } = fakeCtx(container);
+        const decider = new BotDecider(ctx as unknown as DurableObjectState, {});
+        await decider.fetch(decideRequest());
+        await Promise.all(pending);
+        const st = await status(decider);
+        expect(st).toMatchObject({ ready: false, failures: 1 });
+        expect(String(st.lastError)).toContain('start failed');
+    });
+
+    it('reports bound: false without a container', async () => {
+        const { ctx } = fakeCtx(undefined);
+        const decider = new BotDecider(ctx as unknown as DurableObjectState, {});
+        expect(await status(decider)).toMatchObject({ bound: false, running: false, ready: false });
+    });
+});
+
 describe('containerDecider', () => {
     function namespace(response: Response) {
         const fetch = vi.fn(async (_req: Request) => response);
