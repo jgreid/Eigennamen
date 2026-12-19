@@ -61,7 +61,7 @@ piece by piece.
   starts the image wrangler built, as `standard-1` (4 GiB, ½ vCPU), and Cloudflare stops
   it 15 minutes after the last decision. A cold start answers 503 at once and warms the
   container in the background (loading the vectors takes tens of seconds), so the first
-  turns after a quiet spell use the fallback. Cost: memory beyond the 25 GiB-hours a
+  turns after a quiet spell use the fallback. `GET /health/bots` on the Worker shows the container's state (running, ready, warm-up time, decisions served, cold answers, the last error); it never starts the container. Cost: memory beyond the 25 GiB-hours a
   month that Workers Paid includes is billed per second, so roughly 4 GiB × the hours
   bots actually play. Local `wrangler dev` skips the container (`[dev] enable_containers
   = false`).

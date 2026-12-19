@@ -16,6 +16,7 @@ import { cacheControlFor, securityHeaders } from './headers.ts';
 
 export { GameServer } from './gameServer.ts';
 export { BotDecider } from './botDecider.ts';
+import { DECIDER_NAME } from './botDecider.ts';
 import { healthBody, isHealthPath } from './health.ts';
 
 export interface Env {
@@ -29,9 +30,14 @@ export interface Env {
     ENVIRONMENT?: string;
     /** The GameServer Durable Object (src/gameServer.ts). */
     GAME_SERVER?: DurableObjectNamespace;
+    /** The bot decision container's object (src/botDecider.ts). */
+    BOT_DECIDER?: DurableObjectNamespace;
     /** "true" routes /socket.io/ to GAME_SERVER; until then multiplayer answers 503. */
     MULTIPLAYER?: string;
 }
+
+/** The Worker answers this itself (not the game server): the bot container's status. */
+export const BOTS_STATUS_PATH = '/health/bots';
 
 /** All rooms share one GameServer object in stage A. */
 const GAME_SERVER_NAME = 'global';
@@ -87,6 +93,14 @@ export async function handle(request: Request, env: Env): Promise<Response> {
         if (request.method !== 'GET' && request.method !== 'HEAD')
             return json({ error: 'METHOD_NOT_ALLOWED' }, 405, secure);
         return json(healthBody(url.pathname, env), 200, secure);
+    }
+
+    // The bot decision container's state (read-only; no secrets in it).
+    if (url.pathname === BOTS_STATUS_PATH) {
+        if (!env.BOT_DECIDER) return json({ bound: false }, 200, secure);
+        const stub = env.BOT_DECIDER.get(env.BOT_DECIDER.idFromName(DECIDER_NAME));
+        const res = await stub.fetch(new Request('http://decider/status'));
+        return json(await res.json(), res.status, secure);
     }
 
     if (isGameServerPath(url.pathname) && env.MULTIPLAYER === 'true' && env.GAME_SERVER) {
