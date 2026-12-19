@@ -28,6 +28,10 @@ compatibility_flags = ["nodejs_compat"]
 # WORKER_URL must be https://eigennamen.tearsinrain.ai (it becomes CORS_ORIGIN).
 # Environments inherit routes, so [env.staging] sets `routes = []` (workers.dev only).
 routes = [{ pattern = "eigennamen.tearsinrain.ai", custom_domain = true }]
+# Keep the workers.dev address too (wrangler turns it off once a route exists).
+# Players use the custom domain; the deploy's smoke check uses workers.dev,
+# because the tearsinrain.ai zone's Bot Fight Mode answers GitHub's runners 403.
+workers_dev = true
 
 # build.mjs bundles src/ with esbuild first, swapping the server's winston
 # logger for src/shims/logger.ts; wrangler then deploys dist/index.js.
