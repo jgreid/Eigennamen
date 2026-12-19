@@ -114,6 +114,37 @@ describe('Bot Handlers', () => {
         expect(mockIo.emit).toHaveBeenCalledWith('room:playerJoined', { player: bot });
     });
 
+    it('wakes the smart-bot decider when a bot joins and tells the room it is still asleep (R96)', async () => {
+        const { setRemoteBotDecider } = require('../../bots/remoteDecision');
+        const waker = jest.fn(async () => false);
+        setRemoteBotDecider(jest.fn(), waker);
+        try {
+            botService.addBot.mockResolvedValue({
+                sessionId: 'bot-1',
+                nickname: 'Greedy Bot',
+                team: 'red',
+                role: 'clicker',
+                isBot: true,
+            });
+            await handlerFor('bot:add')({
+                team: 'red',
+                role: 'clicker',
+                strategyId: 'greedyClicker',
+                skillPreset: 'expert',
+            });
+            await new Promise((resolve) => setImmediate(resolve));
+
+            expect(waker).toHaveBeenCalledTimes(1);
+            expect(mockIo.emit).toHaveBeenCalledWith(
+                'room:warning',
+                expect.objectContaining({ code: 'SMART_BOTS_WAKING' })
+            );
+        } finally {
+            setRemoteBotDecider(null);
+            require('../../bots/botController').stopBotController();
+        }
+    });
+
     it('rejects bot:add from a non-host', async () => {
         playerService.getPlayer.mockResolvedValue({
             sessionId: 'host-session',

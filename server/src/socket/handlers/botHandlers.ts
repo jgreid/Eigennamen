@@ -11,6 +11,7 @@ import { createHostHandler } from '../contextHandler';
 import { BOT_ACTION_BUDGET_MS } from '../../utils/lockBudgets';
 import { safeEmitToRoom } from '../safeEmit';
 import { notifyGameMutation } from '../gameMutationNotifier';
+import { wakeSmartBots } from '../../bots/botController';
 import { botAddSchema, botRemoveSchema } from '../../validators/schemas';
 import type { BotAddInput, BotRemoveInput } from '../../validators/schemas';
 import { PlayerError } from '../../errors/GameError';
@@ -63,6 +64,10 @@ function botHandlers(io: Server, socket: GameSocket): void {
                 if (game && !game.gameOver) {
                     notifyGameMutation(ctx.roomCode);
                 }
+
+                // R96: on Cloudflare, start the embeddings container now so it is
+                // warm by the first clue, and tell the room while it wakes.
+                void wakeSmartBots(io, ctx.roomCode);
 
                 logger.info(`Bot added to room ${ctx.roomCode} by host ${ctx.player.nickname}`);
             },

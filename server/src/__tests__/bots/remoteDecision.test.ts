@@ -9,8 +9,10 @@ import {
     decideLocally,
     decideRemotely,
     hasRemoteBotDecider,
+    isRemoteDeciderWaking,
     setRemoteBotDecider,
     suggestRemotely,
+    wakeRemoteDecider,
     type ActionRequest,
 } from '../../bots/remoteDecision';
 import { playOneAction } from '../../bots/playOneAction';
@@ -183,5 +185,59 @@ describe('decideRemotely / suggestRemotely fallbacks', () => {
         expect(await suggestRemotely(sreq)).toEqual([{ index: 1, confidence: 0.5, reason: 'r' }]);
         setRemoteBotDecider(async () => [{ index: 'x' }]);
         expect(await suggestRemotely(sreq)).toBeNull();
+    });
+});
+
+describe('waking state (the "smart bots are waking" notice)', () => {
+    const req = request('spymaster', game());
+
+    it('is never waking without a decider, and waking a missing decider is a no-op', async () => {
+        expect(isRemoteDeciderWaking()).toBe(false);
+        expect(await wakeRemoteDecider()).toBeNull();
+        setRemoteBotDecider(async () => ({ kind: 'endTurn' }));
+        expect(await wakeRemoteDecider()).toBeNull(); // no waker installed
+    });
+
+    it('turns on when the decider fails and off when a valid answer lands', async () => {
+        let up = false;
+        setRemoteBotDecider(async () => {
+            if (!up) throw new Error('decider answered HTTP 503');
+            return { kind: 'endTurn' };
+        });
+        expect(isRemoteDeciderWaking()).toBe(false);
+        await decideRemotely(req);
+        expect(isRemoteDeciderWaking()).toBe(true);
+        up = true;
+        expect(await decideRemotely(req)).toEqual({ kind: 'endTurn' });
+        expect(isRemoteDeciderWaking()).toBe(false);
+    });
+
+    it('turns on when the decider times out', async () => {
+        process.env.BOT_REMOTE_TIMEOUT_MS = '20';
+        setRemoteBotDecider(() => new Promise(() => undefined));
+        await decideRemotely(req);
+        expect(isRemoteDeciderWaking()).toBe(true);
+    });
+
+    it('follows the waker, and treats a failing waker as still waking', async () => {
+        let ready = false;
+        setRemoteBotDecider(
+            async () => ({ kind: 'endTurn' }),
+            async () => ready
+        );
+        expect(await wakeRemoteDecider()).toBe(false);
+        expect(isRemoteDeciderWaking()).toBe(true);
+        ready = true;
+        expect(await wakeRemoteDecider()).toBe(true);
+        expect(isRemoteDeciderWaking()).toBe(false);
+
+        setRemoteBotDecider(
+            async () => ({ kind: 'endTurn' }),
+            async () => {
+                throw new Error('boom');
+            }
+        );
+        expect(await wakeRemoteDecider()).toBe(false);
+        expect(isRemoteDeciderWaking()).toBe(true);
     });
 });

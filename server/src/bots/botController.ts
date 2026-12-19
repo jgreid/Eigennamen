@@ -39,7 +39,14 @@ import { dryRunAdviceConfig, dryRunChosenClue, describeDryRunVeto } from './llm/
 import { applyClue, applyReveal, applyEndTurn } from '../socket/handlers/gameActions';
 import type { GameActor } from '../socket/handlers/gameActions';
 import { isKnownBotless, isBotfulnessKnown, recordBotful, clearBotRoomCache } from './botRoomCache';
-import { adviceToWire, decideRemotely, hasRemoteBotDecider, suggestRemotely } from './remoteDecision';
+import {
+    adviceToWire,
+    decideRemotely,
+    hasRemoteBotDecider,
+    isRemoteDeciderWaking,
+    suggestRemotely,
+    wakeRemoteDecider,
+} from './remoteDecision';
 
 /** Does the room hold any bot player at all? Used once per unknown room to seed
  *  the botful-room cache (E3), so bot-less rooms stop paying per-mutation reads. */
@@ -88,6 +95,42 @@ function evictOldestBeyondCap(map: Map<string, unknown>): void {
         if (oldest === undefined) break;
         map.delete(oldest);
     }
+}
+
+/**
+ * Rooms told that their smart bots are still waking up (R96: the embeddings
+ * container on Cloudflare is cold, so bots play on the simpler local tier).
+ * Each gets one SMART_BOTS_WAKING notice, then SMART_BOTS_READY once a remote
+ * decision lands for that room.
+ */
+const smartBotsWakingRooms = new Map<string, true>();
+
+/** Tell a room whether its bots are on the smart tier yet; no-op without a remote decider (Fly). */
+export function noteSmartBotsState(io: Server, roomCode: string): void {
+    if (!hasRemoteBotDecider()) return;
+    if (isRemoteDeciderWaking()) {
+        if (smartBotsWakingRooms.has(roomCode)) return;
+        smartBotsWakingRooms.set(roomCode, true);
+        evictOldestBeyondCap(smartBotsWakingRooms);
+        safeEmitToRoom(io, roomCode, SOCKET_EVENTS.ROOM_WARNING, {
+            code: 'SMART_BOTS_WAKING',
+            message: 'The smart bots are still waking up; their clues will be simpler for a minute or two.',
+        });
+    } else if (smartBotsWakingRooms.delete(roomCode)) {
+        safeEmitToRoom(io, roomCode, SOCKET_EVENTS.ROOM_WARNING, {
+            code: 'SMART_BOTS_READY',
+            message: 'The smart bots are awake.',
+        });
+    }
+}
+
+/**
+ * A bot just joined: start the remote decider now, ahead of the first move,
+ * and tell the room if it is still asleep. Never throws.
+ */
+export async function wakeSmartBots(io: Server, roomCode: string): Promise<void> {
+    if ((await wakeRemoteDecider()) === null) return;
+    noteSmartBotsState(io, roomCode);
 }
 
 /** Advance a room's clue-debt tracker to the given game snapshot. Classic
@@ -316,6 +359,7 @@ export function stopBotController(): void {
     failureStreak.clear();
     suggestionKeys.clear();
     clueMemory.clear();
+    smartBotsWakingRooms.clear();
     clearBotRoomCache();
     ioRef = null;
 }
@@ -414,6 +458,7 @@ async function emitAdvisorSuggestions(
             ownRemaining,
             guessScores,
         });
+    noteSmartBotsState(io, roomCode);
     if (suggestions.length === 0) return;
 
     // Scoped to this team's own members only (not safeEmitToRoom) — these are
@@ -678,6 +723,7 @@ export async function tickRoom(roomCode: string): Promise<void> {
             };
 
             let action = await decide(ctx);
+            noteSmartBotsState(io, roomCode);
             if (action.kind === 'noop') break;
 
             // Guesser dry-run (the verifier/guesser asymmetry fix — see

@@ -43,6 +43,8 @@ const {
     tickRoom,
     reconcileClueMemory,
     botMayStillAct,
+    noteSmartBotsState,
+    wakeSmartBots,
 } = require('../../bots/botController');
 
 const mockIo = {};
@@ -393,6 +395,76 @@ describe('botController with a remote decider (R96)', () => {
             'game:botSuggestion',
             expect.objectContaining({ suggestions: [expect.objectContaining({ index: 2, reason: 'remote' })] })
         );
+    });
+});
+
+describe('smart bots waking notice (R96)', () => {
+    const { setRemoteBotDecider } = require('../../bots/remoteDecision');
+    const warnings = () =>
+        safeEmitToRoom.mock.calls
+            .filter((c: unknown[]) => c[2] === 'room:warning')
+            .map((c: unknown[]) => [c[1], (c[3] as { code: string }).code]);
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        stopBotController();
+        initBotController(mockIo);
+        playerService.updatePlayer.mockResolvedValue({});
+        playerService.getPlayersInRoom.mockResolvedValue([spymasterBot]);
+        playerService.getPlayer.mockImplementation(async (sid: string) =>
+            sid === spymasterBot.sessionId ? spymasterBot : null
+        );
+        playerService.getTeamMembers.mockResolvedValue([spymasterBot]);
+        botService.getBotConfig.mockResolvedValue({ strategyId: 'randomSpymaster', skillPreset: 'expert', seed: 7 });
+    });
+    afterEach(() => {
+        setRemoteBotDecider(null);
+        stopBotController();
+    });
+
+    it('says nothing without a remote decider (Fly)', async () => {
+        noteSmartBotsState(mockIo, 'ROOM01');
+        await wakeSmartBots(mockIo, 'ROOM01');
+        expect(warnings()).toEqual([]);
+    });
+
+    it('warns once while the decider sleeps, then says the bots are awake when a remote move lands', async () => {
+        let up = false;
+        setRemoteBotDecider(
+            jest.fn(async () => {
+                if (!up) throw new Error('decider answered HTTP 503');
+                return { kind: 'clue', word: 'ORCHARD', number: 2 };
+            })
+        );
+        gameService.getGame.mockResolvedValueOnce(gameNoClue).mockResolvedValue(gameWithClue);
+        await tickRoom('ROOM01');
+        noteSmartBotsState(mockIo, 'ROOM01'); // a second check while still asleep stays quiet
+        expect(warnings()).toEqual([['ROOM01', 'SMART_BOTS_WAKING']]);
+
+        up = true;
+        gameService.getGame.mockReset();
+        gameService.getGame.mockResolvedValueOnce(gameNoClue).mockResolvedValue(gameWithClue);
+        await tickRoom('ROOM01');
+        expect(warnings()).toEqual([
+            ['ROOM01', 'SMART_BOTS_WAKING'],
+            ['ROOM01', 'SMART_BOTS_READY'],
+        ]);
+    });
+
+    it('wakes the decider when a bot joins and warns only if it is still asleep', async () => {
+        const waker = jest.fn(async () => false);
+        setRemoteBotDecider(jest.fn(), waker);
+        await wakeSmartBots(mockIo, 'ROOM01');
+        expect(waker).toHaveBeenCalledTimes(1);
+        expect(warnings()).toEqual([['ROOM01', 'SMART_BOTS_WAKING']]);
+
+        safeEmitToRoom.mockClear();
+        setRemoteBotDecider(
+            jest.fn(),
+            jest.fn(async () => true)
+        );
+        await wakeSmartBots(mockIo, 'ROOM02');
+        expect(warnings()).toEqual([]);
     });
 });
 

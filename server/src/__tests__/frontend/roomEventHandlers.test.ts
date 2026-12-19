@@ -64,6 +64,7 @@ jest.mock('../../frontend/state', () => ({
 
 jest.mock('../../frontend/ui', () => ({
     showToast: jest.fn(),
+    dismissToast: jest.fn(),
     openModal: jest.fn(),
     closeModal: jest.fn(),
 }));
@@ -226,6 +227,23 @@ describe('roomWarning', () => {
         emit('roomWarning', { code: 'BOT_STALLED', message: 'A bot on the red team got stuck', team: 'red' });
         expect(showToast).toHaveBeenCalledWith('multiplayer.botStalled', 'warning');
         expect(mockRequestResync).not.toHaveBeenCalled();
+    });
+
+    test('keeps one smart-bots-waking notice up and swaps it for an awake toast (R96)', () => {
+        const { dismissToast } = jest.requireMock('../../frontend/ui');
+        const notice = document.createElement('div');
+        document.body.appendChild(notice);
+        (showToast as jest.Mock).mockReturnValueOnce(notice);
+
+        emit('roomWarning', { code: 'SMART_BOTS_WAKING', message: 'waking' });
+        emit('roomWarning', { code: 'SMART_BOTS_WAKING', message: 'waking' });
+        expect(showToast).toHaveBeenCalledTimes(1);
+        expect(showToast).toHaveBeenCalledWith('multiplayer.smartBotsWaking', 'warning', expect.any(Number));
+
+        emit('roomWarning', { code: 'SMART_BOTS_READY', message: 'awake' });
+        expect(dismissToast).toHaveBeenCalledWith(notice);
+        expect(showToast).toHaveBeenLastCalledWith('multiplayer.smartBotsReady', 'success');
+        notice.remove();
     });
 
     test('shows a toast on BOT_SEAT_RECLAIMED so an evicted stand-in bot is explained', () => {

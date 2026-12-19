@@ -72,11 +72,48 @@ export type DecisionRequest = ActionRequest | SuggestRequest;
 
 export type RemoteBotDecider = (request: DecisionRequest) => Promise<unknown>;
 
-let decider: RemoteBotDecider | null = null;
+/** Starts the remote decider if it sleeps; resolves true when it is ready now. */
+export type RemoteDeciderWaker = () => Promise<boolean>;
 
-/** Install (or with null, remove) the remote decider. */
-export function setRemoteBotDecider(fn: RemoteBotDecider | null): void {
+let decider: RemoteBotDecider | null = null;
+let waker: RemoteDeciderWaker | null = null;
+/**
+ * Whether the last remote attempt (or wake check) found the decider asleep or
+ * unreachable: bots are playing on the local fallback until it answers. Drives
+ * the players' "smart bots are waking up" notice (botController).
+ */
+let waking = false;
+
+/** Install (or with null, remove) the remote decider, and optionally its waker. */
+export function setRemoteBotDecider(fn: RemoteBotDecider | null, wake: RemoteDeciderWaker | null = null): void {
     decider = fn;
+    waker = fn ? wake : null;
+    waking = false;
+}
+
+/** True while bots are deciding locally because the remote decider is asleep or down. */
+export function isRemoteDeciderWaking(): boolean {
+    return decider !== null && waking;
+}
+
+/**
+ * Start the remote decider ahead of the first bot move (a bot was just added).
+ * Resolves true when it is ready, false while it wakes, null when there is no
+ * remote decider (Fly) or no waker. Never throws.
+ */
+export async function wakeRemoteDecider(): Promise<boolean | null> {
+    if (!decider || !waker) return null;
+    try {
+        const ready = await waker();
+        waking = !ready;
+        return ready;
+    } catch (err) {
+        logger.warn('Waking the remote bot decider failed', {
+            error: err instanceof Error ? err.message : String(err),
+        });
+        waking = true;
+        return false;
+    }
 }
 
 export function hasRemoteBotDecider(): boolean {
@@ -186,11 +223,13 @@ async function askRemote(req: DecisionRequest): Promise<unknown> {
             new Promise<null>((resolve) => {
                 timer = setTimeout(() => {
                     logger.warn(`Remote bot decision timed out after ${timeoutMs()}ms; deciding locally`);
+                    waking = true;
                     resolve(null);
                 }, timeoutMs());
             }),
         ]);
     } catch (err) {
+        waking = true;
         logger.warn('Remote bot decision failed; deciding locally', {
             error: err instanceof Error ? err.message : String(err),
         });
@@ -208,6 +247,7 @@ export async function decideRemotely(req: ActionRequest): Promise<BotAction | nu
         logger.warn('Remote bot decision returned an invalid action; deciding locally');
         return null;
     }
+    waking = false;
     return out;
 }
 
@@ -219,5 +259,6 @@ export async function suggestRemotely(req: SuggestRequest): Promise<GuessSuggest
         logger.warn('Remote bot suggestions were invalid; suggesting locally');
         return null;
     }
+    waking = false;
     return out;
 }

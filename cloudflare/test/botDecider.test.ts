@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
     BotDecider,
     containerDecider,
+    containerWaker,
     DECIDER_ENTRYPOINT,
     DECIDER_INSTANCE,
     DECIDER_NAME,
@@ -125,6 +126,35 @@ describe('BotDecider (R96)', () => {
     });
 });
 
+describe('BotDecider /wake', () => {
+    const wake = () => new Request('http://decider/wake', { method: 'POST' });
+
+    it('starts a cold container and reports not ready, then ready once warm, without counting cold answers', async () => {
+        const { container } = fakeContainer();
+        const { ctx, pending } = fakeCtx(container);
+        const decider = new BotDecider(ctx as unknown as DurableObjectState, {});
+
+        const cold = await decider.fetch(wake());
+        expect(cold.status).toBe(200);
+        expect(await cold.json()).toEqual({ ready: false });
+        expect(container.start).toHaveBeenCalledTimes(1);
+        await Promise.all(pending);
+
+        expect(await (await decider.fetch(wake())).json()).toEqual({ ready: true });
+        expect(container.start).toHaveBeenCalledTimes(1);
+        const status = (await (await decider.fetch(new Request('http://decider/status'))).json()) as {
+            coldAnswers: number;
+        };
+        expect(status.coldAnswers).toBe(0);
+    });
+
+    it('answers 503 without a container binding', async () => {
+        const { ctx } = fakeCtx(undefined);
+        const decider = new BotDecider(ctx as unknown as DurableObjectState, {});
+        expect((await decider.fetch(wake())).status).toBe(503);
+    });
+});
+
 describe('BotDecider status (/health/bots)', () => {
     const status = async (decider: BotDecider) =>
         (await (await decider.fetch(new Request('http://decider/status'))).json()) as Record<string, unknown>;
@@ -205,5 +235,28 @@ describe('containerDecider', () => {
     it('throws on a non-2xx answer so the bot decides locally', async () => {
         const { ns } = namespace(new Response('{}', { status: 503 }));
         await expect(containerDecider(ns)({ kind: 'action' } as never)).rejects.toThrow('HTTP 503');
+    });
+});
+
+describe('containerWaker', () => {
+    function namespace(response: Response) {
+        const fetch = vi.fn(async (_req: Request) => response);
+        const ns = {
+            idFromName: vi.fn((name: string) => ({ name }) as unknown as DurableObjectId),
+            get: vi.fn(() => ({ fetch })),
+        };
+        return { ns: ns as unknown as DeciderNamespace, fetch };
+    }
+
+    it('posts /wake to the shared instance and returns whether it is ready', async () => {
+        const { ns, fetch } = namespace(Response.json({ ready: false }));
+        expect(await containerWaker(ns)()).toBe(false);
+        expect(new URL(fetch.mock.calls[0]![0].url).pathname).toBe('/wake');
+        expect(await containerWaker(namespace(Response.json({ ready: true })).ns)()).toBe(true);
+    });
+
+    it('throws on a non-2xx answer', async () => {
+        const { ns } = namespace(new Response('{}', { status: 503 }));
+        await expect(containerWaker(ns)()).rejects.toThrow('HTTP 503');
     });
 });
