@@ -1,12 +1,9 @@
 name: Deploy
 
+# R97 cutover: players moved to Cloudflare (deploy-cloudflare.yml), so Fly no
+# longer deploys on every merge. Manual dispatch stays as a rollback path until
+# the Fly app is removed.
 on:
-  # Auto-deploy when CI passes on main
-  workflow_run:
-    workflows: ["CI"]
-    types: [completed]
-    branches: [main]
-
   # Manual deployment trigger (production only). A `staging` input used to exist,
   # but there is no staging Fly app — selecting it ran a full PRODUCTION deploy
   # (restarting the one prod machine, discarding all live games) while merely

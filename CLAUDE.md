@@ -9,10 +9,11 @@ code is the source of truth, and this file tells you where to look.
 
 - **Multiplayer** (default): Node 22+ / TypeScript, Express 5, Socket.io, Redis (Lua
   scripts for every atomic game op). Rooms, reconnection, spectators, history/replays,
-  admin dashboard, PWA. Deployed to Fly.io as a **single machine** (see Scaling below).
-- **Cloudflare migration (in progress)**: hosting is moving to Cloudflare Workers + Durable
-  Objects (`cloudflare/`, [docs/CLOUDFLARE_MIGRATION.md](docs/CLOUDFLARE_MIGRATION.md),
-  backlog §5a R91–R98). Fly stays the production host until cutover (R97). Stage A runs
+  admin dashboard, PWA. Served from Cloudflare at https://eigennamen.tearsinrain.ai (R97
+  cutover); the Fly.io app is a manual-only rollback until it is removed.
+- **Cloudflare hosting**: Cloudflare Workers + Durable Objects (`cloudflare/`,
+  [docs/CLOUDFLARE_MIGRATION.md](docs/CLOUDFLARE_MIGRATION.md), backlog §5a R91–R98).
+  Production moved off Fly at cutover (R97); removing Fly code and docs is still open. Stage A runs
   the unchanged server in one Durable Object on a Redis emulator
   (`server/src/redisEmulator/`: keyspace, node-redis facade, a TypeScript twin per Lua
   script), so fixes land in `server/` as usual.
@@ -52,9 +53,9 @@ code is the source of truth, and this file tells you where to look.
 5. `.claude/` holds the team setup: a hook that formats and lints every file you edit (fix
    what it reports), a session-start hook that installs dependencies, and skills
    `verify`, `backlog-item` and `dependency-upkeep`. Use them.
-6. Merging to `main` auto-deploys to production (`deploy.yml` runs after CI passes; Fly
-   only keeps the new machine if its health checks pass). Treat a merge as a production
-   change.
+6. Merging to `main` auto-deploys Cloudflare **staging**; production deploys on a release
+   (`release.yml` bumps the version, tags `v*` and deploys). Treat a merge as shipping:
+   the next release takes everything on `main` to players.
 
 ## Commands (from `server/`)
 
@@ -272,11 +273,14 @@ not runtime vars.
   typecheck → build (bundle-size budget) → tests on Node 22 and 24 with coverage →
   E2E (blocking smoke slice + full suite) → Docker build + Trivy → `npm audit` gate
   (fails on any critical or unknown high advisory in production deps) → `CI Passed`.
-- `deploy.yml` deploys `main` to Fly.io (`eigennamen`, region `iad`, 2 GB VM for the
-  embedding bake) after CI passes, then checks `/health/ready`.
 - `deploy-cloudflare.yml` deploys the Worker to `eigennamen-staging` after green CI on
-  `main` (skips until the `DEPLOY_ENABLED` variable is set); production is a manual
-  dispatch until cutover. `/health` on the Worker reports `version` and `sha`.
+  `main` (skips until the `DEPLOY_ENABLED` variable is set). Production
+  (https://eigennamen.tearsinrain.ai, a Workers Custom Domain) deploys from a release:
+  `release.yml` (manual dispatch: patch/minor/major) bumps `server/package.json`, tags
+  `v*` and calls the deploy; a manual dispatch with `production` also works.
+  `/health` on the Worker reports `version` and `sha`.
+- `deploy.yml` (Fly.io `eigennamen`) is manual-only since cutover: a rollback path until
+  the Fly app, Upstash and Fly-only code are removed (R97).
 - Dependabot opens weekly grouped PRs for npm (`server/`, `cloudflare/`), Actions and Docker.
 - Health: `/health`, `/health/ready`, `/health/live`, `/health/metrics`,
   `/health/metrics/prometheus` (metrics need Basic auth in production), plus `/api-docs`.

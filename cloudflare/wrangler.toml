@@ -3,13 +3,12 @@
 # One Worker serves the game UI from ../server/public as static assets, answers
 # /health with the build identity, and routes the multiplayer server's paths
 # (/socket.io/, /api/, /admin, /health/metrics, /metrics, /api-docs) to the
-# GameServer Durable Object (staging and local dev only until cutover;
-# MULTIPLAYER below).
-# The Fly.io app keeps serving players until cutover.
+# GameServer Durable Object.
+# Production serves players at https://eigennamen.tearsinrain.ai (R97 cutover).
 #
 # Deploy: .github/workflows/deploy-cloudflare.yml deploys `--env staging` after
 # every green CI run on main (once DEPLOY_ENABLED is set). Production (the
-# top-level Worker) is a manual dispatch until cutover, then a `v*` tag. By hand:
+# top-level Worker) deploys on a `v*` release (release.yml) or a manual dispatch. By hand:
 #   npm ci
 #   npx wrangler login                                   # one-time
 #   npx wrangler deploy --env staging --var APP_VERSION:<v> --var GIT_SHA:<sha>
@@ -22,6 +21,13 @@ main = "dist/index.js"
 compatibility_date = "2026-12-01"
 # Node built-ins (crypto, async_hooks) that the shared server code imports.
 compatibility_flags = ["nodejs_compat"]
+
+# Players' address. A Workers Custom Domain on Jeff's tearsinrain.ai zone:
+# deploying creates the DNS record and certificate. The deploy token needs
+# Zone > Workers Routes > Write on that zone, and the production environment's
+# WORKER_URL must be https://eigennamen.tearsinrain.ai (it becomes CORS_ORIGIN).
+# Environments inherit routes, so [env.staging] sets `routes = []` (workers.dev only).
+routes = [{ pattern = "eigennamen.tearsinrain.ai", custom_domain = true }]
 
 # build.mjs bundles src/ with esbuild first, swapping the server's winston
 # logger for src/shims/logger.ts; wrangler then deploys dist/index.js.
@@ -50,8 +56,9 @@ NODE_ENV = "production"
 # Bots' Claude advice, as in fly.toml: dormant until the ANTHROPIC_API_KEY Worker
 # secret is set (`npx wrangler secret put ANTHROPIC_API_KEY [--env staging]`).
 BOT_LLM_MODEL = "claude-haiku-5-5"
-# Multiplayer on Cloudflare stays off in production until cutover (R97).
-MULTIPLAYER = "false"
+# Rooms on Cloudflare (R97 cutover: the Fly app no longer serves players).
+MULTIPLAYER = "true"
+
 
 # Stage A: one GameServer object runs the existing multiplayer server
 # (src/gameServer.ts). SQLite-backed storage holds the emulated Redis keyspace.
@@ -102,6 +109,8 @@ enable_containers = false
 # so rooms never cross environments). `vars` are not inherited by environments.
 [env.staging]
 name = "eigennamen-staging"
+# Not the production custom domain (top-level routes are inherited otherwise).
+routes = []
 
 [env.staging.vars]
 ENVIRONMENT = "staging"
