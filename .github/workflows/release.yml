@@ -24,6 +24,8 @@ jobs:
   release:
     name: Create Release
     runs-on: ubuntu-latest
+    outputs:
+      tag: v${{ steps.bump.outputs.version }}
     defaults:
       run:
         working-directory: server
@@ -147,3 +149,14 @@ jobs:
           echo "- **Bump**: ${{ inputs.version_bump }}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "The deployment workflow will automatically deploy this release." >> $GITHUB_STEP_SUMMARY
+
+  # Production deploy (R97): the tag push above used GITHUB_TOKEN, which starts no
+  # workflows, so deploy the tagged commit to Cloudflare production directly.
+  deploy:
+    name: Deploy to Cloudflare production
+    needs: release
+    uses: ./.github/workflows/deploy-cloudflare.yml
+    with:
+      target: production
+      ref: ${{ needs.release.outputs.tag }}
+    secrets: inherit

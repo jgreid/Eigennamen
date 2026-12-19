@@ -1,8 +1,8 @@
 # Cloudflare migration
 
 Eigennamen is moving from Fly.io + Upstash Redis to Cloudflare Workers + Durable Objects,
-the stack Trystero uses, so all of the owner's projects run on one platform. The Fly app
-keeps serving players until cutover (backlog R97). Open phases are tracked in
+the stack Trystero uses, so all of the owner's projects run on one platform. Players move
+to https://eigennamen.tearsinrain.ai at cutover (backlog R97). Open phases are tracked in
 [BACKLOG.md §5a](BACKLOG.md) (R91–R97).
 
 ## Approach: lift and shift, then split
@@ -72,8 +72,27 @@ piece by piece.
 | Trigger | Target |
 | ------- | ------ |
 | Green CI on `main` | `eigennamen-staging` Worker (`deploy-cloudflare.yml`) |
+| A release (`release.yml`: bumps the version, tags `v*`, calls the deploy) | production, https://eigennamen.tearsinrain.ai |
+| A `v*` tag pushed by hand | production |
 | Manual dispatch from `main` | staging or production |
-| `v*` tag (from cutover on) | production |
+
+Production's address is a Workers Custom Domain (`routes` in `wrangler.toml`) on the
+`tearsinrain.ai` zone: the first production deploy creates its DNS record and
+certificate. That needs the deploy token to also have *Zone → Workers Routes → Edit* on
+that zone, no existing DNS record for `eigennamen.tearsinrain.ai`, and the `production`
+environment's `WORKER_URL` set to `https://eigennamen.tearsinrain.ai` (it is the game
+server's `CORS_ORIGIN`). Staging sets `routes = []` so it never claims that hostname.
+
+### Cutover (R97)
+
+1. Merge the cutover PR: production `MULTIPLAYER = "true"` and the custom domain; Fly's
+   `deploy.yml` becomes manual-only.
+2. Run the Release workflow. It tags `v*` and deploys production; check
+   `https://eigennamen.tearsinrain.ai/health` and play a game there.
+3. Scale Fly to zero (`fly scale count 0`). That keeps the app for a rollback. Games and
+   replays stored in Upstash do not move over.
+4. Later, with a go-ahead: delete the Fly app and Upstash, then remove `fly.toml`,
+   `deploy.yml` and the Fly-only docs and code.
 
 `/health` returns `version` (from `server/package.json`) and `sha` (the deployed commit's
 first 7 characters). `dev` / `unknown` means the Worker was deployed by hand without
