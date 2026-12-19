@@ -130,13 +130,17 @@ jobs:
         env:
           WORKER_URL: ${{ vars.WORKER_URL }}
         run: |
+          set -o pipefail  # the deploy's output goes through tee
           # `--env=` is the top-level (production) Worker, said explicitly.
           if [ "$TARGET" = production ]; then env_flag='--env='; else env_flag='--env staging'; fi
           version=$(node -p "require('../server/package.json').version")
           npx wrangler deploy $env_flag \
             --var "APP_VERSION:$version" \
             --var "GIT_SHA:${DEPLOY_SHA::7}" \
-            --var "CORS_ORIGIN:${WORKER_URL%/}"
+            --var "CORS_ORIGIN:${WORKER_URL%/}" | tee "$RUNNER_TEMP/deploy.log"
+          # The workers.dev address wrangler printed, for the smoke check below.
+          dev_url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' "$RUNNER_TEMP/deploy.log" | head -1 || true)
+          echo "WORKERS_DEV_URL=$dev_url" >> "$GITHUB_ENV"
           {
             echo "## Cloudflare deploy"
             echo ""
@@ -150,15 +154,14 @@ jobs:
           WORKER_URL: ${{ vars.WORKER_URL }}
         run: |
           # /health alone is the Worker's own answer; scripts/smoke.mjs also proves the
-          # game server starts and accepts sockets from each address players use:
-          # WORKER_URL and every PUBLIC_ORIGINS entry wrangler.toml declares for the target.
+          # game server starts and accepts sockets from each origin players use:
+          # WORKER_URL and every PUBLIC_ORIGINS entry wrangler.toml declares for the
+          # target. Requests go to the workers.dev address when there is one: the
+          # custom domain's zone runs Bot Fight Mode, which answers GitHub's runners 403
+          # (the origin check is the game server's own, the same on either address).
           if [ "$TARGET" = production ]; then section='vars'; else section='env.staging.vars'; fi
           public=$(sed -n "/^\[$section\]/,/^\[/p" wrangler.toml | sed -n 's/^PUBLIC_ORIGINS *= *"\(.*\)"/\1/p')
-          urls=$(printf '%s\n' "${WORKER_URL%/}" $(echo "$public" | tr ',' ' ') | sed 's:/*$::' | sort -u)
-          status=0
-          for url in $urls; do
-            echo "::group::$url"
-            node scripts/smoke.mjs "$url" "${DEPLOY_SHA::7}" || status=1
-            echo "::endgroup::"
-          done
-          exit $status
+          origins=$(printf '%s\n' "${WORKER_URL%/}" $(echo "$public" | tr ',' ' ') | sed 's:/*$::' | sort -u)
+          target="${WORKERS_DEV_URL:-$WORKER_URL}"
+          echo "Smoke target: $target"
+          node scripts/smoke.mjs "$target" "${DEPLOY_SHA::7}" $origins

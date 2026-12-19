@@ -50,6 +50,12 @@ describe('wrangler.toml', () => {
         for (const domain of domains) expect(origins).toContain(`https://${domain}`);
     });
 
+    it('production keeps its workers.dev address, which the deploy smoke-checks', () => {
+        // wrangler turns workers.dev off once a route exists; the zone's Bot Fight
+        // Mode answers GitHub's runners 403 on the custom domain.
+        expect(section('')).toMatch(/^workers_dev\s*=\s*true\s*$/m);
+    });
+
     it('staging declares no custom domain it would not accept', () => {
         const domains = customDomains(section('env.staging'));
         const origins = publicOrigins(section('env.staging.vars'));
