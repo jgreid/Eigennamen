@@ -63,6 +63,13 @@ export interface GameServerEnv {
     PUBLIC_ORIGINS?: string;
 }
 
+/** `https://a.example/` → `https://a.example` (a loop, not a regex: CodeQL flags `/\/+$/` as polynomial). */
+function stripTrailingSlashes(origin: string): string {
+    let end = origin.length;
+    while (end > 0 && origin[end - 1] === '/') end--;
+    return origin.slice(0, end);
+}
+
 /**
  * The origins the game server accepts: the deploy's CORS_ORIGIN plus every
  * public origin wrangler.toml declares for the environment. The custom domain
@@ -75,7 +82,7 @@ export interface GameServerEnv {
 export function allowedOrigins(corsOrigin: string | undefined, publicOrigins: string | undefined): string | undefined {
     if (!corsOrigin || corsOrigin.trim() === '*') return corsOrigin;
     const list = [...corsOrigin.split(','), ...(publicOrigins ?? '').split(',')]
-        .map((o) => o.trim().replace(/\/+$/, ''))
+        .map((o) => stripTrailingSlashes(o.trim()))
         .filter((o) => o.length > 0);
     return [...new Set(list)].join(',');
 }
