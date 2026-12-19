@@ -21,6 +21,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { DecisionRequest } from '../../server/src/bots/remoteDecision';
 
 export const DECIDER_PORT = 8080;
+const STATS_KEY = 'stats';
 /** All rooms share one decider instance. */
 export const DECIDER_NAME = 'decider';
 export const INACTIVITY_TIMEOUT_MS = 15 * 60 * 1000;
@@ -78,10 +79,18 @@ export class BotDecider extends DurableObject<object> {
     constructor(ctx: DurableObjectState, env: object) {
         super(ctx, env);
         const container = ctx.container;
-        // A restarted object (a deploy) starts without a timeout: set it again.
-        if (container?.running) {
-            void ctx.blockConcurrencyWhile(() => container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS));
-        }
+        void ctx.blockConcurrencyWhile(async () => {
+            // The counters survive eviction, so /health/bots still explains a
+            // game that ended a while ago.
+            const saved = await ctx.storage?.get<typeof this.stats>(STATS_KEY);
+            if (saved) this.stats = { ...this.stats, ...saved };
+            // A restarted object (a deploy) starts without a timeout: set it again.
+            if (container?.running) await container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS);
+        });
+    }
+
+    private saveStats(): void {
+        void this.ctx.storage?.put(STATS_KEY, this.stats)?.catch(() => undefined);
     }
 
     override async fetch(request: Request): Promise<Response> {
@@ -94,6 +103,7 @@ export class BotDecider extends DurableObject<object> {
         if (!this.ready || !container.running) {
             this.ready = false;
             this.stats.coldAnswers++;
+            this.saveStats();
             this.warm(container);
             return unavailable('warming up');
         }
@@ -103,8 +113,10 @@ export class BotDecider extends DurableObject<object> {
         forwarded.headers.delete('host');
         try {
             const res = await container.getTcpPort(DECIDER_PORT).fetch(forwarded);
-            if (res.ok) this.stats.decisions++;
-            else this.recordError(`decision answered HTTP ${res.status}`);
+            if (res.ok) {
+                this.stats.decisions++;
+                this.saveStats();
+            } else this.recordError(`decision answered HTTP ${res.status}`);
             return res;
         } catch (error) {
             // The container went away under us: the next request starts it again.
@@ -119,6 +131,7 @@ export class BotDecider extends DurableObject<object> {
         this.stats.failures++;
         this.stats.lastError = message;
         this.stats.lastErrorAt = Date.now();
+        this.saveStats();
     }
 
     private status(container: Container | undefined): DeciderStatus {
@@ -146,11 +159,13 @@ export class BotDecider extends DurableObject<object> {
         if (this.starting) return;
         const begun = Date.now();
         this.stats.lastStartAt = begun;
+        this.saveStats();
         this.starting = this.startAndWaitUntilReady(container)
             .then(() => {
                 this.ready = true;
                 this.stats.lastReadyAt = Date.now();
                 this.stats.lastWarmMs = Date.now() - begun;
+                this.saveStats();
                 console.log(`bot decider ready after ${Date.now() - begun}ms`);
             })
             .catch((error: unknown) => {

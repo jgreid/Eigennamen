@@ -36,12 +36,19 @@ function fakeContainer(healthStatus = 200) {
     return { state, port, container };
 }
 
-function fakeCtx(container: unknown) {
+function fakeCtx(container: unknown, saved = new Map<string, unknown>()) {
     const pending: Promise<unknown>[] = [];
     return {
         pending,
+        saved,
         ctx: {
             container,
+            storage: {
+                get: async (key: string) => saved.get(key),
+                put: async (key: string, value: unknown) => {
+                    saved.set(key, structuredClone(value));
+                },
+            },
             waitUntil: (p: Promise<unknown>) => pending.push(p),
             blockConcurrencyWhile: async (fn: () => Promise<unknown>) => fn(),
         },
@@ -108,11 +115,12 @@ describe('BotDecider (R96)', () => {
         expect(container.start).toHaveBeenCalledTimes(2);
     });
 
-    it('re-sets the inactivity timeout when a restarted object finds the container running', () => {
+    it('re-sets the inactivity timeout when a restarted object finds the container running', async () => {
         const { container, state } = fakeContainer();
         state.running = true;
         const { ctx } = fakeCtx(container);
         new BotDecider(ctx as unknown as DurableObjectState, {});
+        await new Promise((resolve) => setTimeout(resolve, 0)); // constructor's storage load
         expect(container.setInactivityTimeout).toHaveBeenCalledWith(INACTIVITY_TIMEOUT_MS);
     });
 });
@@ -150,6 +158,20 @@ describe('BotDecider status (/health/bots)', () => {
         const st = await status(decider);
         expect(st).toMatchObject({ ready: false, failures: 1 });
         expect(String(st.lastError)).toContain('start failed');
+    });
+
+    it('keeps its counters across an eviction (a new object over the same storage)', async () => {
+        const { container } = fakeContainer();
+        const first = fakeCtx(container);
+        const decider = new BotDecider(first.ctx as unknown as DurableObjectState, {});
+        await decider.fetch(decideRequest());
+        await Promise.all(first.pending);
+        await decider.fetch(decideRequest());
+
+        const again = fakeCtx(container, first.saved);
+        const revived = new BotDecider(again.ctx as unknown as DurableObjectState, {});
+        await new Promise((resolve) => setTimeout(resolve, 0)); // constructor's load
+        expect(await status(revived)).toMatchObject({ starts: 1, coldAnswers: 1, decisions: 1 });
     });
 
     it('reports bound: false without a container', async () => {
