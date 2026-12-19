@@ -17,8 +17,10 @@ name: Deploy (Cloudflare)
 #   Environments `staging` and `production`, each with the variable
 #                WORKER_URL             (that environment's Worker, e.g.
 #                                        https://eigennamen-staging.<account>.workers.dev),
-#                                        used by the post-deploy health check and
+#                                        used by the post-deploy smoke check and
 #                                        passed to the game server as CORS_ORIGIN
+#                                        (custom domains are allowed regardless:
+#                                        PUBLIC_ORIGINS in wrangler.toml)
 #   Worker secret ADMIN_PASSWORD per environment (optional; enables /admin):
 #                `npx wrangler secret put ADMIN_PASSWORD --env staging`
 # docs/CLOUDFLARE_MIGRATION.md "First deploy" has the full recipe.
@@ -147,13 +149,16 @@ jobs:
         env:
           WORKER_URL: ${{ vars.WORKER_URL }}
         run: |
-          want="${DEPLOY_SHA::7}"
-          # A new custom domain can take a few minutes to get its certificate.
-          for i in 1 2 3 4 5 6 7 8 9 10; do
-            body=$(curl -fsS "${WORKER_URL%/}/health" || true)
-            echo "$body"
-            if echo "$body" | grep -q "\"sha\":\"$want\""; then exit 0; fi
-            sleep $((i * 3))
+          # /health alone is the Worker's own answer; scripts/smoke.mjs also proves the
+          # game server starts and accepts sockets from each address players use:
+          # WORKER_URL and every PUBLIC_ORIGINS entry wrangler.toml declares for the target.
+          if [ "$TARGET" = production ]; then section='vars'; else section='env.staging.vars'; fi
+          public=$(sed -n "/^\[$section\]/,/^\[/p" wrangler.toml | sed -n 's/^PUBLIC_ORIGINS *= *"\(.*\)"/\1/p')
+          urls=$(printf '%s\n' "${WORKER_URL%/}" $(echo "$public" | tr ',' ' ') | sed 's:/*$::' | sort -u)
+          status=0
+          for url in $urls; do
+            echo "::group::$url"
+            node scripts/smoke.mjs "$url" "${DEPLOY_SHA::7}" || status=1
+            echo "::endgroup::"
           done
-          echo "::error::${WORKER_URL%/}/health did not report commit $want after the deploy"
-          exit 1
+          exit $status

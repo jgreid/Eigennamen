@@ -183,6 +183,30 @@ test('/health/bots is answered from the bot decider object, whatever MULTIPLAYER
     assert.deepEqual(await unbound.json(), { bound: false });
 });
 
+test('an unreachable game server answers a retryable JSON 503, not the runtime error page', async () => {
+    const throwing = {
+        idFromName: (name: string) => name,
+        get: () => ({
+            fetch: async () => {
+                throw new Error('Durable Object reset because its code was updated.');
+            },
+        }),
+    } as unknown as DurableObjectNamespace;
+    const res = await handle(
+        new Request('https://e.example/api/rooms/ABCDEF/exists'),
+        makeEnv({ GAME_SERVER: throwing, MULTIPLAYER: 'true' })
+    );
+    assert.equal(res.status, 503);
+    assert.equal(res.headers.get('Content-Type'), 'application/json; charset=utf-8');
+    const body = (await res.json()) as { error: string; retryable: boolean };
+    assert.equal(body.error, 'GAME_SERVER_UNAVAILABLE');
+    assert.equal(body.retryable, true);
+
+    const bots = await handle(new Request('https://e.example/health/bots'), makeEnv({ BOT_DECIDER: throwing }));
+    assert.equal(bots.status, 503);
+    assert.equal(((await bots.json()) as { error: string }).error, 'BOT_DECIDER_UNAVAILABLE');
+});
+
 test('the entry module exports only functions, classes and the handler (workerd refuses anything else)', async () => {
     const entry = await import('../src/index.ts');
     for (const [name, value] of Object.entries(entry)) {

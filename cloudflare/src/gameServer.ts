@@ -43,11 +43,48 @@ const PURGE_INTERVAL_MS = 60_000;
 /** The port the Express app "listens" on: only a routing key for handleAsNodeRequest. */
 const HTTP_PORT = 8080;
 const TIMER_KEY_PREFIX = 'timer:';
+/**
+ * A turn timer whose deadline has already passed belongs to the in-process
+ * timeout (or, after a restart, the re-arm in the constructor). The alarm checks
+ * back this much later instead of at once: an alarm set in the past fires
+ * immediately, so a timer key that outlives its deadline (its expiry callback
+ * failed and the stale-timer sweep has not run yet) would otherwise spin the
+ * alarm in a tight loop.
+ */
+export const PAST_DUE_RECHECK_MS = 5_000;
 
 export interface GameServerEnv {
     ASSETS?: { fetch(request: Request): Promise<Response> };
     /** The embeddings decision container (botDecider.ts); absent in local dev. */
     BOT_DECIDER?: DeciderNamespace;
+    /** The deploy's origin (WORKER_URL), passed by deploy-cloudflare.yml. */
+    CORS_ORIGIN?: string;
+    /** Players' addresses declared next to the custom-domain routes in wrangler.toml. */
+    PUBLIC_ORIGINS?: string;
+}
+
+/** `https://a.example/` → `https://a.example` (a loop, not a regex: CodeQL flags `/\/+$/` as polynomial). */
+function stripTrailingSlashes(origin: string): string {
+    let end = origin.length;
+    while (end > 0 && origin[end - 1] === '/') end--;
+    return origin.slice(0, end);
+}
+
+/**
+ * The origins the game server accepts: the deploy's CORS_ORIGIN plus every
+ * public origin wrangler.toml declares for the environment. The custom domain
+ * is then always allowed, whatever the WORKER_URL variable says (v5.12.0 went
+ * out with WORKER_URL still naming workers.dev, and every socket from
+ * eigennamen.tearsinrain.ai was refused as a foreign origin). Without a
+ * CORS_ORIGIN (local `wrangler dev`) nothing changes, so development keeps its
+ * permissive default; a wildcard stays a wildcard.
+ */
+export function allowedOrigins(corsOrigin: string | undefined, publicOrigins: string | undefined): string | undefined {
+    if (!corsOrigin || corsOrigin.trim() === '*') return corsOrigin;
+    const list = [...corsOrigin.split(','), ...(publicOrigins ?? '').split(',')]
+        .map((o) => stripTrailingSlashes(o.trim()))
+        .filter((o) => o.length > 0);
+    return [...new Set(list)].join(',');
 }
 
 /**
@@ -83,7 +120,8 @@ export function nextTimerDeadline(store: MemoryRedisStore): number | null {
 export function nextWake(store: MemoryRedisStore, now = Date.now()): number | null {
     const expiry = store.nextExpiry();
     const sweep = expiry === null ? null : Math.max(expiry, now + PURGE_INTERVAL_MS);
-    const timer = nextTimerDeadline(store);
+    let timer = nextTimerDeadline(store);
+    if (timer !== null && timer <= now) timer = now + PAST_DUE_RECHECK_MS;
     if (sweep === null) return timer;
     if (timer === null) return sweep;
     return Math.min(sweep, timer);
@@ -110,6 +148,9 @@ export class GameServer extends DurableObject<GameServerEnv> {
 
     constructor(ctx: DurableObjectState, env: GameServerEnv) {
         super(ctx, env);
+        // Before the server modules load: they read CORS_ORIGIN when imported.
+        const origins = allowedOrigins(env.CORS_ORIGIN ?? process.env.CORS_ORIGIN, env.PUBLIC_ORIGINS);
+        if (origins !== undefined) process.env.CORS_ORIGIN = origins;
         void ctx.blockConcurrencyWhile(async () => {
             const [
                 { startEdgeGameServer },

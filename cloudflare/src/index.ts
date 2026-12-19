@@ -98,14 +98,35 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     // The bot decision container's state (read-only; no secrets in it).
     if (url.pathname === BOTS_STATUS_PATH) {
         if (!env.BOT_DECIDER) return json({ bound: false }, 200, secure);
-        const stub = env.BOT_DECIDER.get(env.BOT_DECIDER.idFromName(DECIDER_NAME));
-        const res = await stub.fetch(new Request('http://decider/status'));
-        return json(await res.json(), res.status, secure);
+        try {
+            const stub = env.BOT_DECIDER.get(env.BOT_DECIDER.idFromName(DECIDER_NAME));
+            const res = await stub.fetch(new Request('http://decider/status'));
+            return json(await res.json(), res.status, secure);
+        } catch (error) {
+            console.error('bot decider status failed', String(error));
+            return json({ bound: true, error: 'BOT_DECIDER_UNAVAILABLE' }, 503, secure);
+        }
     }
 
     if (isGameServerPath(url.pathname) && env.MULTIPLAYER === 'true' && env.GAME_SERVER) {
-        const stub = env.GAME_SERVER.get(env.GAME_SERVER.idFromName(GAME_SERVER_NAME));
-        return stub.fetch(request);
+        try {
+            const stub = env.GAME_SERVER.get(env.GAME_SERVER.idFromName(GAME_SERVER_NAME));
+            return await stub.fetch(request);
+        } catch (error) {
+            // The object is restarting (a deploy, a reset after a failed storage
+            // write) or overloaded. Answer like the server's own errors, retryable,
+            // instead of the runtime's HTML error page; Socket.io reconnects.
+            console.error('game server unavailable', String(error));
+            return json(
+                {
+                    error: 'GAME_SERVER_UNAVAILABLE',
+                    message: 'The game server is restarting. Try again in a moment.',
+                    retryable: true,
+                },
+                503,
+                secure
+            );
+        }
     }
 
     if (isGameServerPath(url.pathname)) {
