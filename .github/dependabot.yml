@@ -30,6 +30,7 @@ updates:
       typescript:
         patterns:
           - "typescript"
+          - "@typescript/native"
           - "@typescript-eslint/*"
           - "ts-jest"
           - "ts-node*"

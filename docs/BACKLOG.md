@@ -63,7 +63,7 @@ ledger ids, so never renumber. Severity: H / M / L.
 | D7 | L | `dev-bots.mjs` download has no stall timeout | open |
 | B15 | L | Dependabot does not cover the root `docker-compose.yml` | open |
 | P3-3 | L | Drop unused `pull-requests: write` from `release.yml` | open |
-| P3-4 | L | Dependency upkeep: majors still pending are `redis` 6, TypeScript 7, `dotenv` 18, `@anthropic-ai/sdk` 1.x (minor/patch done in #627) | open |
+| P3-4 | L | Dependency upkeep: majors still pending are `redis` 6 (minor/patch done in #627; `dotenv` 18 and `@anthropic-ai/sdk` 1.x done; TypeScript 7 compiles and type-checks the server, with a TypeScript 6 alias kept for ESLint, ts-jest and ts-node until they support 7) | open |
 
 ## 3. Frontend quality (a11y, i18n, PWA)
 

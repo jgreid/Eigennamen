@@ -2,13 +2,10 @@
   "compilerOptions": {
     // Target and module settings
     "target": "ES2022",
-    "module": "commonjs",
-    "moduleResolution": "node10",
-    // TS 6.0 deprecates the 'node10' resolution and turns it into a hard error.
-    // node10 remains correct for this CommonJS server build, so silence the
-    // deprecation until a deliberate migration to 'node16'/'nodenext'. Without
-    // this, both `tsc --noEmit` and every ts-jest suite fail to compile.
-    "ignoreDeprecations": "6.0",
+    // node16 still emits CommonJS here (package.json has no "type": "module") and
+    // resolves packages the way Node does. TypeScript 7 removed 'node10'.
+    "module": "node16",
+    "moduleResolution": "node16",
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true,
 

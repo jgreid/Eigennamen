@@ -172,6 +172,11 @@ then `frontend/game/`, then the bot engine (`bots/engine.ts`) and `npm run bots:
 - Files camelCase, classes PascalCase, events `domain:action` (client→server) and
   `domain:pastTense` (server→client), error codes SCREAMING_SNAKE_CASE, CSS kebab-case.
 - Prettier: 4 spaces, single quotes, semicolons, ES5 trailing commas, 120 columns.
+- TypeScript: two compilers in `server/`. `@typescript/native` (7) does every type-check and
+  build through `npm run tsc -- <args>`; the `typescript` alias (`@typescript/typescript6`) only
+  feeds ESLint, ts-jest and ts-node, which need the old compiler API. Don't use `npx tsc`: both
+  packages claim that name, so it can run either. Syntax new in 7 fails lint and tests until those
+  tools support it; then drop the alias.
 - ESLint: `no-explicit-any` is an error outside tests; unused vars warn (`_` prefix ignored).
 - Errors: services throw `GameError` subclasses (`RoomError`, `PlayerError`,
   `GameStateError`, `ValidationError`, `RateLimitError`, `ServerError`, via their static

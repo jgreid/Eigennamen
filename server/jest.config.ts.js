@@ -84,6 +84,12 @@ module.exports = {
         {
             ...sharedConfig,
             displayName: 'frontend',
+            // Compile with the browser settings (bundler resolution). Under the
+            // server's node16 module mode, dynamic import() stays native, which
+            // Jest cannot run; here ts-jest turns it into a mockable require().
+            transform: {
+                '^.+\\.tsx?$': ['ts-jest', { tsconfig: 'tsconfig.frontend.json' }],
+            },
             testEnvironment: 'jsdom',
             // jsdom lacks TextEncoder/TextDecoder (used by the URL word codec, R6)
             setupFiles: ['<rootDir>/src/__tests__/helpers/jsdomPolyfills.ts'],

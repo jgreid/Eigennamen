@@ -8,7 +8,7 @@ The project uses a comprehensive testing strategy:
 
 | Type | Framework | Location | Purpose |
 |------|-----------|----------|---------|
-| Unit Tests | Jest + ts-jest | `server/src/__tests__/` | Service, handler, and utility testing |
+| Unit Tests | Jest + ts-jest (transpiles with TypeScript 6; types are checked by `npm run typecheck:test`) | `server/src/__tests__/` | Service, handler, and utility testing |
 | Integration Tests | Jest + Supertest | `server/src/__tests__/integration/` | Full game flow, race conditions |
 | Frontend Unit Tests | Jest + jsdom | `server/src/__tests__/frontend/` | Client-side module testing |
 | E2E Tests | Playwright | `server/e2e/` | Full user flow testing |
@@ -513,7 +513,7 @@ Tests run automatically on every PR and push to main via `.github/workflows/ci.y
 | Job | Description |
 |-----|-------------|
 | **Lint** | ESLint with `--max-warnings 0` (Prettier formatting check runs as a step inside this job) |
-| **Typecheck** | `tsc --noEmit` (backend + frontend) |
+| **Typecheck** | `npm run typecheck`: TypeScript 7 (backend + frontend) |
 | **Build** | Production build (`tsc` + esbuild + Lua copy) |
 | **Test** | Jest with coverage (Node 22 + 24 matrix) |
 | **Security** | `npm audit` (fails on critical vulnerabilities) |
